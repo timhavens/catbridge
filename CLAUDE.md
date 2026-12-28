@@ -13,3 +13,5 @@ Rules:
 - Say plainly what was checked, on a radio or the simulated one, and what wasn't. American spelling.
 
 Tests: `go vet ./... && go test -race ./...` and `GOOS=linux go vet ./...`.
+
+`HELP.pdf` is printed from `help/help.html` with Edge: `msedge --headless=new --no-pdf-header-footer --print-to-pdf=HELP.pdf help/help.html`, with full paths. Print it again when what it tells changes, and look at each page. Its pictures are of a copy without a radio and of `-sim`, so that nobody's station is in them.

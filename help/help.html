@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>CAT Bridge: help</title>
+<style>
+@page { size:Letter; margin:17mm 17mm 18mm; }
+body { font:11pt/1.5 "Segoe UI",system-ui,sans-serif; color:#1b2733; margin:0; }
+h1 { font-size:27pt; margin:0; line-height:1.1; } h2 { font-size:16pt; margin:22pt 0 5pt; color:#0b4f8a; break-after:avoid; } h3 { font-size:12pt; margin:13pt 0 3pt; break-after:avoid; }
+p { margin:0 0 7pt; } .lead { font-size:12.5pt; color:#46586a; margin:5pt 0 12pt; } li { margin-bottom:4pt; break-inside:avoid; } ol, ul { margin:0 0 8pt; padding-left:20pt; }
+code, pre { font-family:Consolas,monospace; font-size:10pt; background:#eef3f8; border-radius:3px; } code { padding:0 3pt; } pre { padding:7pt 10pt; margin:4pt 0 8pt; white-space:pre-wrap; break-inside:avoid; }
+.note { background:#fff6e0; border-left:3pt solid #e0a100; padding:7pt 11pt; margin:9pt 0; break-inside:avoid; } .note p:last-child { margin:0; }
+table { border-collapse:collapse; width:100%; margin:5pt 0 9pt; } th { text-align:left; font-size:10pt; color:#46586a; } td, th { border-bottom:1px solid #d5dee7; padding:5pt 9pt 5pt 0; vertical-align:top; } tr { break-inside:avoid; } td:first-child { width:34%; font-weight:600; }
+figure { margin:9pt 0; break-inside:avoid; } .pic { width:100%; max-width:128mm; overflow:hidden; border-radius:5px; background-size:100% auto; background-repeat:no-repeat; print-color-adjust:exact; } figcaption { font-size:9.5pt; color:#5d6f80; margin-top:3pt; }
+a { color:#0b4f8a; }
+</style></head><body>
+<h1>CAT Bridge</h1>
+<p class="lead">Lets several programs share one radio at the same time.</p>
+<p>Your radio's control port can be used by only one program at a time. CAT Bridge takes that port, and your programs connect to CAT Bridge instead. JTDX, WSJT-X, DXKeeper, SpotCollector and others can then all see the frequency, and change it, at once.</p>
+<p><b>It never transmits.</b> It can't key your radio. Each program keeps keying the radio its own way, just as it does today.</p>
+<div class="note"><p><b>Which radios?</b> It has been used on the air with one radio, the Yaesu FTDX-5000. About 300 others are in its list, but none of those has been tried yet. They may work, and they may not.</p></div>
+<p><b>You need:</b> a PC with Windows, and a radio that is connected to it by a CAT cable or USB lead.</p>
+
+<h2>1. Make the program</h2>
+<p>There is no ready-made download. You make the program yourself, once, with free tools. It takes a few minutes, and you don't need to know programming.</p>
+<ol>
+<li><b>Install Go.</b> Go to <a href="https://go.dev/dl/">go.dev/dl</a>, download the Windows installer (its name ends in <code>windows-amd64.msi</code>), and run it. Accept what it suggests.</li>
+<li><b>Install Git.</b> Go to <a href="https://git-scm.com/download/win">git-scm.com/download/win</a>, download the installer and run it. Accept what it suggests.</li>
+<li><b>Open PowerShell.</b> Click Start, type <code>powershell</code>, and press Enter. If it was open before you installed Go and Git, close it and open it again.</li>
+<li><b>Get CAT Bridge.</b> Copy each line, paste it into PowerShell, and press Enter. This puts it in a folder named <code>catbridge</code> in your user folder.
+<pre>cd ~</pre><pre>git clone https://github.com/timhavens/catbridge.git</pre><pre>cd catbridge</pre></li>
+<li><b>Build it.</b> This makes the program. It says nothing when it went well.
+<pre>go build -ldflags "-H=windowsgui -s -w" -o bin\catbridge.exe .\cmd\catbridge</pre></li>
+<li><b>Find it.</b> This opens the folder with the finished program, <code>catbridge.exe</code>.
+<pre>explorer bin</pre></li>
+</ol>
+<p>From now on you just double-click <code>catbridge.exe</code>. You don't need PowerShell, Go or Git to run it. To have it on your desktop, hold <b>Alt</b> while you drag it there: that makes a shortcut. Leave the program itself in its folder, as it keeps its settings beside it.</p>
+<h3>Getting a newer version later</h3>
+<p>Right-click the CAT Bridge icon by the clock and choose <b>Quit</b>. Then open PowerShell and do these. Your settings are kept.</p>
+<pre>cd ~\catbridge</pre><pre>git pull</pre><pre>go build -ldflags "-H=windowsgui -s -w" -o bin\catbridge.exe .\cmd\catbridge</pre>
+
+<h2>2. Connect your radio</h2>
+<ol>
+<li><b>Close whatever controls the radio now:</b> DXLab Commander, LP-Bridge, or a program that is set to the radio's COM port.</li>
+<li><b>Start CAT Bridge.</b> The first time, its window opens at the setup. Later, the <b>Settings</b> button brings it back.</li>
+<li><b>Fill in step 1</b> and press <b>Connect</b>.</li>
+</ol>
+<figure><div class="pic" style="aspect-ratio:760/446; background-image:url(setup.png); background-position:0 23.7%"></div><figcaption>Step 1 of the setup.</figcaption></figure>
+<h3>Radio</h3><p>The make and model of your transceiver. Pick the exact one.</p>
+<h3>COM port</h3><p>The port that your radio's cable is on. To find it:</p>
+<ol><li>Right-click the Start button and choose <b>Device Manager</b>.</li><li>Open <b>Ports (COM &amp; LPT)</b>. Each port has its number at the end, such as COM3.</li><li>Can't tell which one it is? Unplug the radio's cable. The one that goes away is yours. Plug it back in.</li></ol>
+<p>If another program controlled your radio before, look in that program's settings instead, and use the same port and speed. Some interfaces have two ports, one for CAT and one for PTT. You want the one for CAT.</p>
+<h3>Speed</h3><p>It has to be the same number as in your radio's own menu. Radios call it CAT rate, CI-V baud rate or something like it. On the FTDX-5000 it is menu 032. If you never changed it, the radio's manual says what it came with.</p>
+<p>When the radio answers, the window says <b>Connected</b> in green and shows its frequency. CAT Bridge remembers the port, so you do this only once.</p>
+<h3>Step 2 of the setup: leave it alone</h3>
+<p>The four numbers there are where programs on your PC find CAT Bridge. They have nothing to do with COM ports. They are right as they are, unless CAT Bridge says that another program has one of them.</p>
+
+<h2>3. Connect your programs</h2>
+<p>Do this in each program's own settings. <b>Don't change anything about PTT:</b> leave its method and its port as they are.</p>
+<h3>JTDX</h3>
+<ol><li>Open <b>Settings</b>, then the <b>Radio</b> tab.</li><li>Set <b>Rig</b> to <b>Hamlib NET rigctl</b>.</li><li>Set <b>Network Server</b> to <code>127.0.0.1:4532</code>.</li><li>To see them, tick <b>S meter</b> and <b>Output power</b>.</li><li>Press <b>Test CAT</b>. It should turn green. Then press <b>OK</b>.</li></ol>
+<h3>WSJT-X</h3>
+<ol><li>Open <b>Settings</b>, then the <b>Radio</b> tab.</li><li>Set <b>Rig</b> to <b>Hamlib NET rigctl</b>.</li><li>Set <b>Network Server</b> to <code>127.0.0.1:4532</code>.</li><li>Press <b>Test CAT</b>. It should turn green. Then press <b>OK</b>.</li></ol>
+<p>Some versions can also display power, SWR and ALC. We know of none with an S-meter.</p>
+<h3>Already using DXLab Commander in JTDX or WSJT-X?</h3>
+<p>Then you can leave <b>Rig</b> on <b>DX Lab Suite Commander</b>. CAT Bridge answers in Commander's place. You don't get an S-meter or power that way.</p>
+<h3>DXKeeper and SpotCollector</h3>
+<p>Nothing to set. They find CAT Bridge by themselves, as they would find Commander. A double-click on a spot in SpotCollector tunes the radio.</p>
+<h3>Other programs</h3>
+<p>Look in their radio settings for <b>Hamlib NET rigctl</b> (<code>127.0.0.1</code>, port <code>4532</code>) or <b>DXLab Commander</b> (<code>127.0.0.1</code>, port <code>52002</code>). A program that can only use a COM port can't connect to CAT Bridge.</p>
+
+<h2>4. The window</h2>
+<figure><div class="pic" style="aspect-ratio:760/560; background-image:url(window.png)"></div><figcaption>With the simulated radio. Yours says Connected without "Simulated".</figcaption></figure>
+<ul>
+<li><b>Top:</b> the radio's frequency, mode and meters. Watts and SWR are approximate.</li>
+<li><b>Programs:</b> who is connected. <b>Look only</b> beside one lets it read the radio but not change it.</li>
+<li><b>Traffic:</b> what the programs ask the radio. You can ignore it. <b>Hide</b> puts it away.</li>
+<li><b>About:</b> which version you have.</li>
+</ul>
+<p>The icon by the clock is <b>green</b> when the radio answers, <b>gray</b> when it doesn't, and <b>red</b> while you transmit. Click it to open the window. <b>Closing the window doesn't stop CAT Bridge.</b> To stop it, right-click the icon and choose <b>Quit</b>.</p>
+
+<h2>5. When something is wrong</h2>
+<table><tr><th>What you see</th><th>What to do</th></tr>
+<tr><td>Windows has no COM…</td><td>That port isn't there. Check that the cable is plugged in and the radio is on, and look the number up again in Device Manager.</td></tr>
+<tr><td>Another program has COM…</td><td>Close Commander, LP-Bridge, or whatever else controls the radio. Then press <b>Try again</b>.</td></tr>
+<tr><td>The radio doesn't answer, or no radio answers on COM…</td><td>Is the radio on? Is the speed the same as in the radio's menu? Is it the CAT port, not the PTT one? Is it the right model? Then press <b>Try again</b>.</td></tr>
+<tr><td>This isn't an FTDX-5000</td><td>Something else answered on that port. Check the port, and pick your radio's own model.</td></tr>
+<tr><td>The list has only the FTDX-5000</td><td>The other radios need Hamlib, which comes with WSJT-X and JTDX. Install one of those and start CAT Bridge again.</td></tr>
+<tr><td>A Kenwood or another radio stays silent though all is right</td><td>Some radios wait for a signal called RTS, which CAT Bridge leaves off because it makes some interfaces transmit. If you know that yours doesn't key by RTS on that port, quit CAT Bridge and start it from PowerShell with <code>~\catbridge\bin\catbridge.exe -rts</code></td></tr>
+<tr><td>Commander's port is taken when CAT Bridge starts</td><td>DXLab Commander is still running. Close it, and start CAT Bridge again.</td></tr>
+<tr><td>"Another program has it" beside an address</td><td>Another program uses that number. Close that program, or choose another number in <b>Settings</b>, step 2, and put the same one in your programs.</td></tr>
+<tr><td>JTDX says "Rig Control Error"</td><td>This happens when CAT Bridge was closed or restarted. Make sure that its icon is green, then press <b>Retry</b> in JTDX.</td></tr>
+<tr><td>A program tunes the radio but doesn't transmit</td><td>CAT Bridge has no part in transmitting. Check the PTT method and port in that program's settings.</td></tr>
+<tr><td>No S-meter in JTDX</td><td>Set its rig to <b>Hamlib NET rigctl</b>, not Commander, and tick <b>S meter</b>.</td></tr>
+<tr><td>No SWR while transmitting</td><td>Not every radio always gives one. The FTDX-5000 gave none in our tests at about 30 to 40 watts. CAT Bridge then says "no reading" rather than make one up.</td></tr>
+<tr><td>The frequency doesn't follow in a program</td><td>Is the program in the list under <b>Programs</b>? If not, check its settings against section 3.</td></tr>
+</table>
+<h3>Asking for help</h3>
+<p>Press <b>About</b>, then <b>Copy</b>, and paste that into your message. Add a picture of the window: the date, the time and the version are always in its top right corner. Look the text over first, as it can show a folder name with your user name in it. Questions and problems go to <a href="https://github.com/timhavens/catbridge/issues">github.com/timhavens/catbridge/issues</a>, where everybody can read them.</p>
+<h3>Going back to how it was</h3>
+<p>Right-click the icon by the clock, choose <b>Quit</b>, and start Commander or LP-Bridge as before. CAT Bridge changes nothing in them. If you changed the rig in JTDX or WSJT-X, change it back there.</p>
+</body></html>

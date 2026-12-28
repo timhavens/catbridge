@@ -8,13 +8,21 @@ It has its own driver for the **Yaesu FTDX-5000**, which is the only radio it ha
 
 **It never transmits.** What may be sent to the radio is a closed list, without PTT, the tuner or the keyers. Each program keys the radio in its own way, as before.
 
+**New here? Read [HELP.pdf](HELP.pdf).** It goes through everything step by step: making the program, connecting the radio, setting up JTDX, WSJT-X and DXKeeper, and what to do when something is wrong.
+
+## Building it
+
+There is no ready-made download. You need Windows, [Go](https://go.dev/dl/) and [Git](https://git-scm.com/download/win), with whatever their installers suggest. Then, in PowerShell:
+
+```powershell
+git clone https://github.com/timhavens/catbridge.git
+cd catbridge
+go build -ldflags "-H=windowsgui -s -w" -o bin\catbridge.exe .\cmd\catbridge
+```
+
+That makes `bin\catbridge.exe`, a normal Windows program: double-click it. It needs neither Go nor PowerShell any more, and keeps its settings in `catbridge.json` beside it. For a newer version choose **Quit** at its icon by the clock, then `git pull` and build again.
+
 ## Starting it
-
-With [Go](https://go.dev) installed:
-
-```
-go build -ldflags "-H=windowsgui -s -w" -o bin/catbridge.exe ./cmd/catbridge
-```
 
 1. Close any other program that has the radio's CAT port, and Commander.
 2. Start `catbridge.exe`.
