@@ -54,7 +54,7 @@ func run() error {
 		return err
 	}
 	var with []file
-	for _, f := range [][2]string{{"HELP.pdf", "HELP.pdf"}, {"README.md", "README.md"}, {filepath.Join(root, "LICENSE"), "LICENSE-Go.txt"}} { // Go's own parts are in the program
+	for _, f := range [][2]string{{"HELP.pdf", "HELP.pdf"}, {"README.md", "README.md"}, {"LICENSE", "LICENSE.txt"}, {filepath.Join(root, "LICENSE"), "LICENSE-Go.txt"}} { // Go's own parts are in the program
 		b, err := os.ReadFile(f[0])
 		if err != nil {
 			return err

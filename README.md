@@ -65,3 +65,7 @@ These are the usual ports. **Settings** in the window changes or turns off each 
 `cmd/ftdx5000-probe` reads the radio's frequency, mode, antennas and meters once, and prints them.
 
 [NOTES.md](NOTES.md) has how it works, what was tried on a radio, and what is next.
+
+## License
+
+[MIT](LICENSE): use it, change it and pass it on, as long as the license stays with it. There is no warranty.
