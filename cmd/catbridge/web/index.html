@@ -80,6 +80,7 @@ function programs(list) {
   for (const r of there.values()) r.remove();
   $("programs").hidden = !list.length;
 }
+let many = -1; // programs, as the window was last sized
 function show(s) {
   if (now && now.began !== s.began) { location.reload(); return; } // CAT Bridge was started afresh, and may be a newer one
   if (!now && s.system !== "windows") elsewhere(s.system);
@@ -97,6 +98,7 @@ function show(s) {
   $("none").classList.toggle("bad", s.ways.some(w => w.say)); $("none").classList.toggle("dim", !s.ways.some(w => w.say));
   if (!filled) { fill(s.ports); server(); filled = true; } if (s.later && !$("saved").textContent) say("saved", "Takes effect at the next start");
   programs(s.programs); say("none", (s.programs.length ? "" : "None connected. ") + s.ways.map(w => `${w.name}: ${w.addr}${w.say ? ", " + w.say : ""}`).join(" · "));
+  if (fits && s.programs.length !== many) { many = s.programs.length; fit(); }
   if (s.sim) { if (document.activeElement !== $("simS")) $("simS").value = s.sim.S; $("simTX").setAttribute("aria-pressed", String(s.sim.On)); $("simOff").setAttribute("aria-pressed", String(s.sim.Silent)); }
   const log = $("log"), low = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
   for (const t of s.traffic) {
@@ -114,8 +116,20 @@ async function tick() {
 const hide = on => { shut = on; $("talk").classList.toggle("shut", on); $("hide").textContent = on ? "Show" : "Hide"; $("hide").setAttribute("aria-expanded", String(!on)); };
 $("hide").onclick = () => {
   hide(!shut); try { localStorage.shut = shut ? 1 : ""; } catch {}
-  const edge = outerHeight - innerHeight; resizeTo(outerWidth, shut ? Math.ceil($("talk").getBoundingClientRect().bottom) + 10 + edge : Math.max(outerHeight, 860)); tick();
+  fit(outerWidth); tick();
 };
+// Edge opens a window at the size it had once, whatever it is asked. So a new one is made as large
+// as its contents, and again as programs come, until the operator gives it another size.
+let ours = 0, fits = false; try { fits = !sessionStorage.open; sessionStorage.open = 1; } catch {}
+function fit(wide = 744 + outerWidth - innerWidth) {
+  const talk = $("talk").getBoundingClientRect(), high = Math.ceil(talk.top + scrollY + (shut ? talk.height : 300)) + 10 + outerHeight - innerHeight;
+  ours = Date.now(); resizeTo(wide, Math.min(high, screen.availHeight));
+}
+let full = outerWidth >= screen.availWidth && outerHeight >= screen.availHeight; // which only CAT Bridge itself or the operator can end
+addEventListener("resize", () => {
+  const was = full; full = outerWidth >= screen.availWidth && outerHeight >= screen.availHeight;
+  if (was && !full && fits) fit(); else if (!was && Date.now() - ours > 1000) fits = false;
+});
 try { hide(!!localStorage.shut); } catch {}
 $("hold").onclick = () => { hold = !hold; $("hold").setAttribute("aria-pressed", String(hold)); };
 $("clear").onclick = () => $("log").replaceChildren();

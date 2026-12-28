@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -72,6 +73,20 @@ func pageWindow(title string) uintptr {
 	return h
 }
 
+// notFull waits for the new window, and takes it out of full size if Edge had it so last
+// time. The page then makes it as large as its contents, but can't do this itself.
+func notFull(title string) {
+	for range 40 {
+		if h := pageWindow(title); h != 0 {
+			if r, _, _ := isZoomed.Call(h); r != 0 {
+				showWindow.Call(h, 9)
+			}
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
 // openWindow shows the page in a window of its own with Edge, which Windows has, or
 // else in the usual browser. One that is open already, also from the last run, is brought to the front.
 func openWindow(url, title string) error {
@@ -86,6 +101,7 @@ func openWindow(url, title string) error {
 	for _, edge := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
 		edge := filepath.Join(os.Getenv(edge), "Microsoft", "Edge", "Application", "msedge.exe")
 		if exec.Command(edge, "--app="+url, "--window-size=760,860").Start() == nil {
+			notFull(title)
 			return nil
 		}
 	}

@@ -28,6 +28,7 @@ var (
 	setForeground   = user32.NewProc("SetForegroundWindow")
 	findWindow      = user32.NewProc("FindWindowW")
 	isIconic        = user32.NewProc("IsIconic")
+	isZoomed        = user32.NewProc("IsZoomed")
 	showWindow      = user32.NewProc("ShowWindow")
 	getCursor       = user32.NewProc("GetCursorPos")
 	makeIcon        = user32.NewProc("CreateIconFromResourceEx")

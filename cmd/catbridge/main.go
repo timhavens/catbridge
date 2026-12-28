@@ -464,7 +464,7 @@ func run() error {
 		}
 	}
 	defer close(left)
-	if err := tray(b.short, func() { openWindow(url, title) }, stopNow, left); err != nil {
+	if err := tray(b.short, func() { go openWindow(url, title) }, stopNow, left); err != nil {
 		fmt.Fprintln(os.Stderr, "The icon by the clock:", err)
 	}
 	defer trayGone()
