@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"image/png"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -15,22 +17,30 @@ import (
 	"catbridge/internal/ftdx5000"
 )
 
+// port is a name as this system has them. None of them is opened.
+func port(n int) string {
+	if runtime.GOOS == "windows" {
+		return fmt.Sprint("COM", n)
+	}
+	return fmt.Sprint("/dev/no-such-port", n)
+}
+
 // No port is opened until one is named, each is tried once, and only the one with the radio is kept.
 func TestPort(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "catbridge.json")
 	sim := ftdx5000.NewSim(0)
 	var mu sync.Mutex
 	opened := map[string]int{}
-	times := func(port string) int { mu.Lock(); defer mu.Unlock(); return opened[port] }
-	l := &link{file: file, kept: settings{Radio: ownRadio, Ports: usual}, radio: ownRadio, line: func(_, port string, baud int) (io.ReadWriteCloser, error) {
+	times := func(name string) int { mu.Lock(); defer mu.Unlock(); return opened[name] }
+	l := &link{file: file, kept: settings{Radio: ownRadio, Ports: usual}, radio: ownRadio, line: func(_, name string, baud int) (io.ReadWriteCloser, error) {
 		mu.Lock()
 		defer mu.Unlock()
-		opened[port]++
-		switch port {
-		case "COM97":
+		opened[name]++
+		switch name {
+		case port(97):
 			return sim.Open()
-		case "COM98":
-			return nil, errors.New("another program has COM98")
+		case port(98):
+			return nil, errors.New("another program has " + port(98))
 		}
 		return &odd{says: "ID0310;", on: func(f func(*int, *int, *string)) { var a, b int; var s string; f(&a, &b, &s) }}, nil
 	}}
@@ -39,10 +49,10 @@ func TestPort(t *testing.T) {
 	go b.run()
 	t.Cleanup(b.close)
 	until(t, "waiting for a port", func() bool { return b.state().Stopped })
-	if l.use("other", "COM97", 9600) == nil {
+	if l.use("other", port(97), 9600) == nil {
 		t.Error("took a radio that it doesn't know")
 	}
-	if err := l.use("ftdx5000", "COM97;", 9600); err == nil {
+	if err := l.use("ftdx5000", port(97)+";", 9600); err == nil {
 		t.Error("took a wrong name")
 	}
 	time.Sleep(50 * time.Millisecond)
@@ -50,29 +60,29 @@ func TestPort(t *testing.T) {
 		t.Error("opened", opened)
 	}
 	good := false // it was on the radio
-	try := func(port, says string) {
+	try := func(name, says string) {
 		t.Helper()
-		if err := l.use("ftdx5000", port, 9600); err != nil {
+		if err := l.use("ftdx5000", name, 9600); err != nil {
 			t.Fatal(err)
 		}
 		until(t, says, func() bool { s := b.state(); return s.Stopped && strings.Contains(s.Say, says) })
 		time.Sleep(100 * time.Millisecond)
-		if n := times(port); n != 1 {
-			t.Errorf("%s was opened %d times", port, n)
+		if n := times(name); n != 1 {
+			t.Errorf("%s was opened %d times", name, n)
 		}
 		if _, err := os.Stat(file); err == nil && !good {
-			t.Error("kept", port)
+			t.Error("kept", name)
 		}
 	}
-	try("COM98", "another program")
-	try("COM99", "isn't an FTDX-5000")
-	l.use("ftdx5000", "COM97", 38400)
+	try(port(98), "another program")
+	try(port(99), "isn't an FTDX-5000")
+	l.use("ftdx5000", port(97), 38400)
 	until(t, "the radio", func() bool { return b.state().OK && b.state().Hz > 0 })
 	good = true
 	l.look([]string{"odd.exe"})
 	check := func() {
 		t.Helper()
-		if s, err := loadSettings(file); err != nil || s.Port != "COM97" || s.Baud != 38400 || len(s.Look) != 1 || s.Look[0] != "odd.exe" {
+		if s, err := loadSettings(file); err != nil || s.Port != port(97) || s.Baud != 38400 || len(s.Look) != 1 || s.Look[0] != "odd.exe" {
 			t.Errorf("%+v, %v", s, err)
 		}
 	}
@@ -81,9 +91,9 @@ func TestPort(t *testing.T) {
 	mu.Lock()
 	clear(opened)
 	mu.Unlock()
-	try("COM98", "another program")
+	try(port(98), "another program")
 	time.Sleep(reopen + 200*time.Millisecond)
-	if n := times("COM98"); n != 1 {
+	if n := times(port(98)); n != 1 {
 		t.Errorf("opened %d times", n)
 	}
 	check()

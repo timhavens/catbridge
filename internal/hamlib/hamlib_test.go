@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -246,7 +247,8 @@ func TestRealHamlib(t *testing.T) {
 	if l.Close(); time.Since(start) > quitWait {
 		t.Error("it had to be ended")
 	}
-	if _, err := Open(Options{Exe: exe, ID: 3073, Port: "COM253", Baud: 19200}); err == nil || !strings.Contains(err.Error(), "Windows has no COM253") {
+	nowhere := map[bool]string{true: "COM253", false: "/dev/no-such-port"}[runtime.GOOS == "windows"]
+	if _, err := Open(Options{Exe: exe, ID: 3073, Port: nowhere, Baud: 19200}); err == nil || !strings.Contains(err.Error(), fmt.Sprintf(noPort, nowhere)) {
 		t.Error(err)
 	}
 }

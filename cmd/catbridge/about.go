@@ -3,8 +3,10 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"runtime"
 	"runtime/debug"
+	"strings"
 
 	"catbridge/internal/hamlib"
 )
@@ -14,15 +16,21 @@ const home = "https://github.com/timhavens/catbridge"
 // build is which version this is. Go puts it into a program that is built from its git
 // folder; with go run, or without git, there is none.
 type build struct {
+	Release string `json:"release,omitempty"` // v and its number, if it is one
 	Commit  string `json:"commit,omitempty"`
 	When    string `json:"when,omitempty"`    // the commit's, UTC
 	Changed bool   `json:"changed,omitempty"` // built with changes that aren't in the commit
 }
 
+var release = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
+
 var version = func() (v build) {
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
 		return v
+	}
+	if release.MatchString(info.Main.Version) {
+		v.Release = info.Main.Version
 	}
 	for _, s := range info.Settings {
 		switch s.Key {
@@ -46,7 +54,7 @@ func (v build) short() string {
 	if v.Changed {
 		s += "+"
 	}
-	return s
+	return strings.TrimSpace(v.Release + " " + s)
 }
 
 func (s *server) about(w http.ResponseWriter, r *http.Request) {
@@ -55,7 +63,7 @@ func (s *server) about(w http.ResponseWriter, r *http.Request) {
 		Home   string `json:"home"`
 		Hamlib string `json:"hamlib"`
 		System string `json:"system"`
-	}{version, home, "not on this PC", runtime.Version() + ", " + runtime.GOOS + "/" + runtime.GOARCH}
+	}{version, home, "not on this computer", runtime.Version() + ", " + runtime.GOOS + "/" + runtime.GOARCH}
 	if exe, err := s.hamlib(); err == nil {
 		out.Hamlib = hamlib.Version(exe) + ", " + exe
 	}

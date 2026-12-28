@@ -4,11 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"syscall"
 	"unsafe"
 )
 
 var (
+	portName = regexp.MustCompile(`^COM[1-9][0-9]{0,2}$`)
+	errName  = errors.New("the port has to be as Windows names it, COM and a number")
+
 	kernel32        = syscall.NewLazyDLL("kernel32.dll")
 	getCommState    = kernel32.NewProc("GetCommState")
 	setCommState    = kernel32.NewProc("SetCommState")

@@ -15,26 +15,33 @@ a { color:#0b4f8a; }
 <p class="lead">Lets several programs share one radio at the same time.</p>
 <p>Your radio's control port can be used by only one program at a time. CAT Bridge takes that port, and your programs connect to CAT Bridge instead. JTDX, WSJT-X, DXKeeper, SpotCollector and others can then all see the frequency, and change it, at once.</p>
 <p><b>It never transmits.</b> It can't key your radio. Each program keeps keying the radio its own way, just as it does today.</p>
-<div class="note"><p><b>Which radios?</b> It has been used on the air with one radio, the Yaesu FTDX-5000. About 300 others are in its list, but none of those has been tried yet. They may work, and they may not.</p></div>
-<p><b>You need:</b> a PC with Windows, and a radio that is connected to it by a CAT cable or USB lead.</p>
+<div class="note"><p><b>Which radios?</b> It has been used on the air with one radio, the Yaesu FTDX-5000. About 300 others are in its list, but none of those has been tried yet. They may work, and they may not. On Linux and macOS it has passed its automatic tests, but has not been used with a radio yet.</p></div>
+<p><b>You need:</b> a computer with Windows, Linux or macOS, and a radio that is connected to it by a CAT cable or USB lead.</p>
 
-<h2>1. Make the program</h2>
-<p>There is no ready-made download. You make the program yourself, once, with free tools. It takes a few minutes, and you don't need to know programming.</p>
-<ol>
-<li><b>Install Go.</b> Go to <a href="https://go.dev/dl/">go.dev/dl</a>, download the Windows installer (its name ends in <code>windows-amd64.msi</code>), and run it. Accept what it suggests.</li>
-<li><b>Install Git.</b> Go to <a href="https://git-scm.com/download/win">git-scm.com/download/win</a>, download the installer and run it. Accept what it suggests.</li>
-<li><b>Open PowerShell.</b> Click Start, type <code>powershell</code>, and press Enter. If it was open before you installed Go and Git, close it and open it again.</li>
-<li><b>Get CAT Bridge.</b> Copy each line, paste it into PowerShell, and press Enter. This puts it in a folder named <code>catbridge</code> in your user folder.
-<pre>cd ~</pre><pre>git clone https://github.com/timhavens/catbridge.git</pre><pre>cd catbridge</pre></li>
-<li><b>Build it.</b> This makes the program. It says nothing when it went well.
-<pre>go build -ldflags "-H=windowsgui -s -w" -o bin\catbridge.exe .\cmd\catbridge</pre></li>
-<li><b>Find it.</b> This opens the folder with the finished program, <code>catbridge.exe</code>.
-<pre>explorer bin</pre></li>
-</ol>
-<p>From now on you just double-click <code>catbridge.exe</code>. You don't need PowerShell, Go or Git to run it. To have it on your desktop, hold <b>Alt</b> while you drag it there: that makes a shortcut. Leave the program itself in its folder, as it keeps its settings beside it.</p>
-<h3>Getting a newer version later</h3>
-<p>Right-click the CAT Bridge icon by the clock and choose <b>Quit</b>. Then open PowerShell and do these. Your settings are kept.</p>
-<pre>cd ~\catbridge</pre><pre>git pull</pre><pre>go build -ldflags "-H=windowsgui -s -w" -o bin\catbridge.exe .\cmd\catbridge</pre>
+<h2>1. Get the program</h2>
+<p>Go to <a href="https://github.com/timhavens/catbridge/releases">github.com/timhavens/catbridge/releases</a> and download the file for your computer from the newest release:</p>
+<table><tr><th>Your computer</th><th>The file's name ends in</th></tr>
+<tr><td>Windows</td><td><code>windows.zip</code></td></tr>
+<tr><td>Linux PC</td><td><code>linux-x64.tar.gz</code></td></tr>
+<tr><td>Raspberry Pi 4 or 5</td><td><code>linux-arm64.tar.gz</code> (it needs the 64-bit system)</td></tr>
+<tr><td>Mac with an M1 or later</td><td><code>mac-apple-silicon.tar.gz</code></td></tr>
+<tr><td>Older Mac with Intel</td><td><code>mac-intel.tar.gz</code></td></tr></table>
+<h3>Windows</h3>
+<ol><li>Right-click the downloaded file, choose <b>Extract All</b>, and press <b>Extract</b>.</li>
+<li>Move the folder <code>catbridge</code> to where it can stay, such as your Documents. CAT Bridge keeps its settings in it.</li>
+<li>Double-click <code>catbridge.exe</code> in it.</li>
+<li>Windows may say <b>Windows protected your PC</b>, because the program isn't signed. Press <b>More info</b>, then <b>Run anyway</b>.</li></ol>
+<p>To have it on your desktop, hold <b>Alt</b> while you drag <code>catbridge.exe</code> there: that makes a shortcut.</p>
+<h3>Linux</h3>
+<p>Open a terminal in the folder with the downloaded file and type:</p>
+<pre>tar -xzf catbridge-*-linux-*.tar.gz</pre><pre>cd catbridge</pre><pre>./catbridge</pre>
+<h3>Mac</h3>
+<p>Open <b>Terminal</b> and type the lines below. The third one tells macOS that you trust the program, which it would refuse otherwise because it isn't signed.</p>
+<pre>cd ~/Downloads &amp;&amp; tar -xzf catbridge-*-mac-*.tar*</pre><pre>cd catbridge</pre><pre>xattr -d com.apple.quarantine catbridge</pre><pre>./catbridge</pre>
+<p>If the third line says <b>No such xattr</b>, all is well: go on.</p>
+<p>On Linux and a Mac the window opens in your browser, and CAT Bridge runs as long as the terminal stays open. There is no icon by the clock: <b>Quit</b> is a button at the top of the window.</p>
+<h3>A newer version later</h3>
+<p>Quit CAT Bridge, download the new file, and put the new program in the place of the old one. Leave <code>catbridge.json</code> where it is: your settings are in it.</p>
 
 <h2>2. Connect your radio</h2>
 <ol>
@@ -46,6 +53,8 @@ a { color:#0b4f8a; }
 <h3>Radio</h3><p>The make and model of your transceiver. Pick the exact one.</p>
 <h3>COM port</h3><p>The port that your radio's cable is on. To find it:</p>
 <ol><li>Right-click the Start button and choose <b>Device Manager</b>.</li><li>Open <b>Ports (COM &amp; LPT)</b>. Each port has its number at the end, such as COM3.</li><li>Can't tell which one it is? Unplug the radio's cable. The one that goes away is yours. Plug it back in.</li></ol>
+<p>On <b>Linux</b>, type <code>ls /dev/ttyUSB* /dev/ttyACM*</code> in a terminal instead. The port is such as <code>/dev/ttyUSB0</code>. On a <b>Mac</b>, type <code>ls /dev/cu.*</code>. It is such as <code>/dev/cu.usbserial-1410</code>.</p>
+<div class="note"><p><b>Linux and Mac: never choose a port that also keys your radio.</b> The system itself switches the port's lines on for a moment as it opens, and that can make the radio transmit.</p></div>
 <p>If another program controlled your radio before, look in that program's settings instead, and use the same port and speed. Some interfaces have two ports, one for CAT and one for PTT. You want the one for CAT.</p>
 <h3>Speed</h3><p>It has to be the same number as in your radio's own menu. Radios call it CAT rate, CI-V baud rate or something like it. On the FTDX-5000 it is menu 032. If you never changed it, the radio's manual says what it came with.</p>
 <p>When the radio answers, the window says <b>Connected</b> in green and shows its frequency. CAT Bridge remembers the port, so you do this only once.</p>
@@ -62,7 +71,7 @@ a { color:#0b4f8a; }
 <h3>Already using DXLab Commander in JTDX or WSJT-X?</h3>
 <p>Then you can leave <b>Rig</b> on <b>DX Lab Suite Commander</b>. CAT Bridge answers in Commander's place. You don't get an S-meter or power that way.</p>
 <h3>DXKeeper and SpotCollector</h3>
-<p>Nothing to set. They find CAT Bridge by themselves, as they would find Commander. A double-click on a spot in SpotCollector tunes the radio.</p>
+<p>These run on Windows. Nothing to set: they find CAT Bridge by themselves, as they would find Commander. A double-click on a spot in SpotCollector tunes the radio.</p>
 <h3>Other programs</h3>
 <p>Look in their radio settings for <b>Hamlib NET rigctl</b> (<code>127.0.0.1</code>, port <code>4532</code>) or <b>DXLab Commander</b> (<code>127.0.0.1</code>, port <code>52002</code>). A program that can only use a COM port can't connect to CAT Bridge.</p>
 
@@ -74,16 +83,17 @@ a { color:#0b4f8a; }
 <li><b>Traffic:</b> what the programs ask the radio. You can ignore it. <b>Hide</b> puts it away.</li>
 <li><b>About:</b> which version you have.</li>
 </ul>
-<p>The icon by the clock is <b>green</b> when the radio answers, <b>gray</b> when it doesn't, and <b>red</b> while you transmit. Click it to open the window. <b>Closing the window doesn't stop CAT Bridge.</b> To stop it, right-click the icon and choose <b>Quit</b>.</p>
+<p>On Windows, the icon by the clock is <b>green</b> when the radio answers, <b>gray</b> when it doesn't, and <b>red</b> while you transmit. Click it to open the window. <b>Closing the window doesn't stop CAT Bridge.</b> To stop it, right-click the icon and choose <b>Quit</b>. On Linux and a Mac, press <b>Quit</b> at the top of the window.</p>
 
 <h2>5. When something is wrong</h2>
 <table><tr><th>What you see</th><th>What to do</th></tr>
-<tr><td>Windows has no COM…</td><td>That port isn't there. Check that the cable is plugged in and the radio is on, and look the number up again in Device Manager.</td></tr>
+<tr><td>Windows has no COM…, or there is no /dev/…</td><td>That port isn't there. Check that the cable is plugged in and the radio is on, and look the port up again as in section 2.</td></tr>
 <tr><td>Another program has COM…</td><td>Close Commander, LP-Bridge, or whatever else controls the radio. Then press <b>Try again</b>.</td></tr>
+<tr><td>Linux: you aren't allowed to use the port</td><td>Type <code>sudo usermod -aG dialout $USER</code> in a terminal, then log out and in again. On Arch it is <code>uucp</code> instead of <code>dialout</code>.</td></tr>
 <tr><td>The radio doesn't answer, or no radio answers on COM…</td><td>Is the radio on? Is the speed the same as in the radio's menu? Is it the CAT port, not the PTT one? Is it the right model? Then press <b>Try again</b>.</td></tr>
 <tr><td>This isn't an FTDX-5000</td><td>Something else answered on that port. Check the port, and pick your radio's own model.</td></tr>
-<tr><td>The list has only the FTDX-5000</td><td>The other radios need Hamlib, which comes with WSJT-X and JTDX. Install one of those and start CAT Bridge again.</td></tr>
-<tr><td>A Kenwood or another radio stays silent though all is right</td><td>Some radios wait for a signal called RTS, which CAT Bridge leaves off because it makes some interfaces transmit. If you know that yours doesn't key by RTS on that port, quit CAT Bridge and start it from PowerShell with <code>~\catbridge\bin\catbridge.exe -rts</code></td></tr>
+<tr><td>The list has only the FTDX-5000</td><td>The other radios need Hamlib, which comes with WSJT-X and JTDX. Install one of those, or Hamlib itself, and start CAT Bridge again. On Debian, Ubuntu and Raspberry Pi: <code>sudo apt install libhamlib-utils</code>. On a Mac with Homebrew: <code>brew install hamlib</code>.</td></tr>
+<tr><td>A Kenwood or another radio stays silent though all is right</td><td>Some radios wait for a signal called RTS, which CAT Bridge leaves off because it makes some interfaces transmit. If you know that yours doesn't key by RTS on that port, quit CAT Bridge, open PowerShell or a terminal in its folder, and type <code>./catbridge -rts</code></td></tr>
 <tr><td>Commander's port is taken when CAT Bridge starts</td><td>DXLab Commander is still running. Close it, and start CAT Bridge again.</td></tr>
 <tr><td>"Another program has it" beside an address</td><td>Another program uses that number. Close that program, or choose another number in <b>Settings</b>, step 2, and put the same one in your programs.</td></tr>
 <tr><td>JTDX says "Rig Control Error"</td><td>This happens when CAT Bridge was closed or restarted. Make sure that its icon is green, then press <b>Retry</b> in JTDX.</td></tr>
@@ -95,5 +105,12 @@ a { color:#0b4f8a; }
 <h3>Asking for help</h3>
 <p>Press <b>About</b>, then <b>Copy</b>, and paste that into your message. Add a picture of the window: the date, the time and the version are always in its top right corner. Look the text over first, as it can show a folder name with your user name in it. Questions and problems go to <a href="https://github.com/timhavens/catbridge/issues">github.com/timhavens/catbridge/issues</a>, where everybody can read them.</p>
 <h3>Going back to how it was</h3>
-<p>Right-click the icon by the clock, choose <b>Quit</b>, and start Commander or LP-Bridge as before. CAT Bridge changes nothing in them. If you changed the rig in JTDX or WSJT-X, change it back there.</p>
+<p>Quit CAT Bridge, and start Commander or LP-Bridge as before. CAT Bridge changes nothing in them. If you changed the rig in JTDX or WSJT-X, change it back there.</p>
+<h2>6. Building it yourself</h2>
+<p>You don't need this if you downloaded the program. It is for those who want to make it from its source, or change it. It works the same on Windows, Linux and a Mac.</p>
+<ol><li><b>Install Go</b> from <a href="https://go.dev/dl/">go.dev/dl</a> and <b>Git</b> from <a href="https://git-scm.com/downloads">git-scm.com/downloads</a>. Accept what they suggest.</li>
+<li><b>Open PowerShell</b>, or a terminal on Linux and a Mac. If it was open before, close it and open it again.</li>
+<li><b>Get the source.</b> Type each line and press Enter.<pre>cd ~</pre><pre>git clone https://github.com/timhavens/catbridge.git</pre><pre>cd catbridge</pre></li>
+<li><b>Build it.</b> It says nothing when it went well. On Windows:<pre>go build -ldflags "-H=windowsgui -s -w" -o bin\catbridge.exe .\cmd\catbridge</pre>On Linux and a Mac:<pre>go build -o bin/catbridge ./cmd/catbridge</pre></li></ol>
+<p>The finished program is in the folder <code>bin</code>. It needs neither Go nor Git to run. For a newer version quit CAT Bridge, type <code>git pull</code> in the folder <code>catbridge</code>, and build again.</p>
 </body></html>

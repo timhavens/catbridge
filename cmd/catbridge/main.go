@@ -20,9 +20,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"catbridge/internal/ftdx5000"
@@ -41,7 +43,7 @@ func (c lateConn) Write(b []byte) (int, error) {
 	return c.Conn.Write(b)
 }
 
-// listen takes programs from this PC only.
+// listen takes programs from this computer only.
 func listen(addr string, serve func(io.ReadWriter, string)) (net.Listener, error) {
 	l, err := net.Listen("tcp4", addr)
 	if err != nil {
@@ -74,6 +76,7 @@ type server struct {
 	ways     []way
 	rigctl   string // Hamlib's; "": it is looked for
 	rts, dtr bool
+	quit     func()
 }
 
 func (s *server) handler() http.Handler {
@@ -143,7 +146,11 @@ func (s *server) handler() http.Handler {
 		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
 			return nil, err
 		}
-		return true, s.link.use(q.Radio, strings.ToUpper(strings.TrimSpace(q.Port)), q.Baud)
+		port := strings.TrimSpace(q.Port)
+		if runtime.GOOS == "windows" {
+			port = strings.ToUpper(port)
+		}
+		return true, s.link.use(q.Radio, port, q.Baud)
 	})
 	post("/ports", func(r *http.Request) (any, error) {
 		var q ports
@@ -158,6 +165,10 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("GET /icon.png", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/png")
 		w.Write(iconPNG(64, iconOn))
+	})
+	post("/quit", func(*http.Request) (any, error) {
+		time.AfterFunc(200*time.Millisecond, s.quit) // once the window has its answer
+		return true, nil
 	})
 	post("/again", func(*http.Request) (any, error) {
 		if !s.b.state().Stopped {
@@ -267,6 +278,7 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 	out := struct {
 		Program  string             `json:"program"`
 		Version  string             `json:"version"`
+		System   string             `json:"system"`
 		Radio    radioState         `json:"radio"`
 		Programs []program          `json:"programs"`
 		Traffic  []traffic          `json:"traffic"`
@@ -279,7 +291,7 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		Ports    ports              `json:"ports"` // at the next start
 		Later    bool               `json:"later"` // those aren't the ones in use now
 		Sim      *ftdx5000.SimState `json:"sim,omitempty"`
-	}{Program: "catbridge", Version: version.short(), Began: began, Ways: s.ways, Ports: s.ports, Programs: []program{}, Traffic: []traffic{}}
+	}{Program: "catbridge", Version: version.short(), System: runtime.GOOS, Began: began, Ways: s.ways, Ports: s.ports, Programs: []program{}, Traffic: []traffic{}}
 	if s.link != nil {
 		out.Choice, out.Port, out.Baud = s.link.at()
 		out.Ports = s.link.ports()
@@ -312,11 +324,11 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 func run() error {
 	sim := flag.Bool("sim", false, "a simulated FTDX-5000, and no COM port")
 	dummy := flag.Bool("dummy", false, "Hamlib's own simulated radio, and no COM port")
-	port := flag.String("port", "", "the radio's CAT port, COM and its number, for this time. Without it, the one that was chosen in the window. Only once it is known for sure, as opening a wrong port can disturb what is on it. Never the one for PTT")
+	port := flag.String("port", "", "the radio's CAT port, such as COM3, /dev/ttyUSB0 or /dev/cu.usbserial-1410, for this time. Without it, the one that was chosen in the window. Only once it is known for sure, as opening a wrong port can disturb what is on it. Never the one for PTT")
 	baud := flag.Int("baud", 9600, "the speed of -port, as set in the radio")
 	rts := flag.Bool("rts", false, "switch RTS on, which some radios wait for: an FTDX-5000 with menu 034 on, many Kenwoods. Not on a port that does PTT: it would transmit")
 	dtr := flag.Bool("dtr", false, "switch DTR on, which some CAT cables take their power from; not for the FTDX-5000. Not on a port that does PTT")
-	rigctl := flag.String("rigctl", "", "Hamlib's rigctl.exe, for this time. Without it, the one in the settings, or else it is looked for")
+	rigctl := flag.String("rigctl", "", "Hamlib's rigctl, for this time. Without it, the one in the settings, or else it is looked for")
 	at := map[*int]*int{} // the flags, and what they change
 	p := ports{}
 	for _, v := range []struct {
@@ -375,7 +387,9 @@ func run() error {
 			return err
 		}
 	}
-	s := &server{ways: []way{}, ports: p, rigctl: kept.Hamlib, rts: *rts, dtr: *dtr}
+	quit, once := make(chan struct{}), sync.Once{}
+	stopNow := func() { once.Do(func() { close(quit) }) }
+	s := &server{ways: []way{}, ports: p, rigctl: kept.Hamlib, rts: *rts, dtr: *dtr, quit: stopNow}
 	if *rigctl != "" {
 		s.rigctl = *rigctl
 	}
@@ -432,7 +446,7 @@ func run() error {
 			fmt.Fprintln(os.Stderr, "The window:", err)
 		}
 	}
-	quit, left, once := make(chan struct{}), make(chan struct{}), sync.Once{}
+	left := make(chan struct{})
 	ddeGone, ddeQuit := (<-chan struct{})(nil), make(chan struct{})
 	defer func() { // the programs are told that it goes
 		if ddeGone != nil {
@@ -450,12 +464,15 @@ func run() error {
 		}
 	}
 	defer close(left)
-	if err := tray(b.short, func() { openWindow(url, title) }, func() { once.Do(func() { close(quit) }) }, left); err != nil {
+	if err := tray(b.short, func() { openWindow(url, title) }, stopNow, left); err != nil {
 		fmt.Fprintln(os.Stderr, "The icon by the clock:", err)
 	}
 	defer trayGone()
 	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	if !signal.Ignored(syscall.SIGHUP) { // nohup has it go on when its terminal closes
+		signal.Notify(stop, syscall.SIGHUP)
+	}
 	select {
 	case err := <-ended:
 		return err

@@ -70,13 +70,13 @@ func Open(o Options) (*Line, error) {
 	}
 	if o.ID != Dummy {
 		if !c.com {
-			return nil, fmt.Errorf("Hamlib doesn't reach the %s by a COM port", c.name)
+			return nil, fmt.Errorf("Hamlib doesn't reach the %s by a serial port", c.name)
 		}
 		if !portThere(o.Port) {
-			return nil, fmt.Errorf("Windows has no %s", o.Port)
+			return nil, fmt.Errorf(noPort, o.Port)
 		}
 		on := map[bool]string{true: "ON", false: "OFF"}
-		args = append(args, "-r", `\\.\`+o.Port, "-s", strconv.Itoa(o.Baud), "-C", "serial_handshake=None,rts_state="+on[o.RTS]+",dtr_state="+on[o.DTR])
+		args = append(args, "-r", device+o.Port, "-s", strconv.Itoa(o.Baud), "-C", "serial_handshake=None,rts_state="+on[o.RTS]+",dtr_state="+on[o.DTR])
 	}
 	l := &Line{caps: c, cmd: exec.Command(o.Exe, args...), from: make(chan string, 1), over: make(chan struct{}), values: map[string]float64{}}
 	hide(l.cmd)

@@ -39,6 +39,16 @@ State of 2026-12-28.
 - Split, as its operator saw it on the radio.
 - When JTDX or WSJT-X connects, it moves the dial 55 Hz and back, to see how finely the radio tunes.
 
+## Linux and macOS
+
+Since 2026-12-28, from the same source.
+- The port is set up by the system's own calls (`internal/serial/serial_unix.go`), 8 data and 2 stop bits, no handshake, and shut to other programs while it is open.
+- **RTS and DTR** rise as the system opens a port, before a program can say otherwise. They are switched off right after. For how long they were on wasn't measured.
+- Hamlib's `rigctl` opens the port itself there, so what keeps two programs off one port is up to it.
+- Tried on Linux: a made-up port with the simulated FTDX-5000 at its other end, tuned through Hamlib NET rigctl; the names of the programs; Quit. No radio, and no real serial port.
+- macOS: by the automatic tests only (`.github/workflows/build.yml`).
+- 32-bit systems are left out: frequencies above 2147 MHz don't fit there.
+
 ## Not tried
 
 - On the radio: choosing an antenna, a change of band.

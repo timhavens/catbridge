@@ -4,3 +4,4 @@
 *.lnk
 # The port that was chosen on one computer
 catbridge.json
+/dist/

@@ -27,7 +27,7 @@ type Model struct {
 	Status string `json:"status"` // Hamlib's word for how far it is: Stable, Beta, Alpha or Untested
 }
 
-var ErrNone = errors.New("Hamlib isn't on this PC. Put it in a folder named hamlib beside CAT Bridge; WSJT-X and JTDX have it too")
+var ErrNone = errors.New("Hamlib isn't on this computer. " + getIt)
 
 // Find gives Hamlib's rigctl: beside this program, on the path, installed by itself, or
 // else the newest that came with WSJT-X or JTDX.
@@ -36,20 +36,14 @@ func Find() (string, error) {
 	if exe, err := os.Executable(); err == nil {
 		beside = filepath.Dir(exe)
 	}
-	if f := newest(filepath.Join(beside, "hamlib", "rigctl.exe"), filepath.Join(beside, "hamlib", "bin", "rigctl.exe"), filepath.Join(beside, "hamlib", "*", "bin", "rigctl.exe")); f != "" {
+	name := "rigctl" + tail
+	if f := newest(filepath.Join(beside, "hamlib", name), filepath.Join(beside, "hamlib", "bin", name), filepath.Join(beside, "hamlib", "*", "bin", name)); f != "" {
 		return f, nil
 	}
 	if f, err := exec.LookPath("rigctl"); err == nil {
 		return f, nil
 	}
-	programs := []string{os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)"), os.Getenv("SystemDrive") + `\`}
-	for _, tail := range []string{`hamlib*\bin\rigctl.exe`, `WSJT*\bin\rigctl-*.exe`, `WSJT*\*\bin\rigctl-*.exe`, `JTDX*\bin\rigctl-*.exe`, `JTDX*\*\bin\rigctl-*.exe`} {
-		var at []string
-		for _, p := range programs {
-			if len(p) > 1 {
-				at = append(at, filepath.Join(p, tail))
-			}
-		}
+	for _, at := range places {
 		if f := newest(at...); f != "" {
 			return f, nil
 		}

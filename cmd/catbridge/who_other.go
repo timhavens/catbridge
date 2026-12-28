@@ -3,15 +3,22 @@
 package main
 
 import (
-	"errors"
 	"fmt"
-	"net"
 	"os"
+	"os/exec"
 )
 
-func who(net.Conn) string             { return "" }
-func openWindow(string, string) error { return errors.New("open the page in a browser") }
-func tell(err error)                  { fmt.Fprintln(os.Stderr, err) }
+// openWindow shows the page in the usual browser.
+func openWindow(url, _ string) error {
+	c := exec.Command(opener, url)
+	if err := c.Start(); err != nil {
+		return fmt.Errorf("open %s in a browser", url)
+	}
+	go c.Wait()
+	return nil
+}
+
+func tell(err error) { fmt.Fprintln(os.Stderr, err) }
 
 var trayGone = func() {}
 

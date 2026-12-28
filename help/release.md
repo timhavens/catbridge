@@ -1,0 +1,23 @@
+Shares one transceiver between JTDX, WSJT-X, DXKeeper, SpotCollector and others. It never transmits.
+
+**Which file?**
+
+| Your computer | File |
+|---|---|
+| Windows | `windows.zip` |
+| Linux PC | `linux-x64.tar.gz` |
+| Raspberry Pi 4 or 5 with a 64-bit system | `linux-arm64.tar.gz` |
+| Mac with an M1 or later | `mac-apple-silicon.tar.gz` |
+| Older Mac with Intel | `mac-intel.tar.gz` |
+
+Unpack it and start `catbridge`. **`HELP.pdf`**, which comes with it, goes through everything step by step.
+
+The programs aren't signed, so Windows and macOS warn at the first start. `HELP.pdf` says what to press. `SHA256SUMS.txt` has the checksums.
+
+**How far it was tried**
+- On a radio: Windows with a Yaesu FTDX-5000 only.
+- About 300 other radios work by way of [Hamlib](https://hamlib.github.io). None of those has been tried yet.
+- Linux and macOS: the automatic tests, but no radio yet. DXKeeper and SpotCollector are Windows programs, so their link is there only.
+- On Linux and macOS the system switches a port's RTS and DTR on for a moment as it opens. **Don't choose a port that also keys your radio.**
+
+Tell how it went, good or bad, under [Issues](https://github.com/timhavens/catbridge/issues).
