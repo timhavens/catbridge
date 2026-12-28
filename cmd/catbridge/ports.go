@@ -11,7 +11,7 @@ type ports struct {
 	Page      int `json:"page"`      // the window's own
 	Commander int `json:"commander"` // programs set to DXLab Commander; its DDE link goes with it
 	Hamlib    int `json:"hamlib"`    // programs set to Hamlib NET rigctl
-	Yaesu     int `json:"yaesu"`     // programs that speak the radio's language over TCP
+	Yaesu     int `json:"yaesu"`     // programs that speak an FTDX-5000's language over TCP
 }
 
 // usual are the ports until others are chosen. Commander's and Hamlib's are those that

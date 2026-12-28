@@ -15,7 +15,7 @@ a { color:#0b4f8a; }
 <p class="lead">Lets several programs share one radio at the same time.</p>
 <p>Your radio's control port can be used by only one program at a time. CAT Bridge takes that port, and your programs connect to CAT Bridge instead. JTDX, WSJT-X, DXKeeper, SpotCollector and others can then all see the frequency, and change it, at once.</p>
 <p><b>It never transmits.</b> It can't key your radio. Each program keeps keying the radio its own way, just as it does today.</p>
-<div class="note"><p><b>Which radios?</b> It has been used on the air with one radio, the Yaesu FTDX-5000. About 300 others are in its list, but none of those has been tried yet. They may work, and they may not. On Linux and macOS it has passed its automatic tests, but has not been used with a radio yet.</p></div>
+<div class="note"><p><b>Which radios?</b> It has been used on the air with one radio, the Yaesu FTDX-5000. About 280 others can be used by way of Hamlib, but none of those has been tried yet. They may work, and they may not. On Linux and macOS it has passed its automatic tests, but has not been used with a radio yet.</p></div>
 <p><b>You need:</b> a computer with Windows, Linux or macOS, and a radio that is connected to it by a CAT cable or USB lead.</p>
 
 <h2>1. Get the program</h2>
@@ -102,6 +102,13 @@ a { color:#0b4f8a; }
 <tr><td>No SWR while transmitting</td><td>Not every radio always gives one. The FTDX-5000 gave none in our tests at about 30 to 40 watts. CAT Bridge then says "no reading" rather than make one up.</td></tr>
 <tr><td>The frequency doesn't follow in a program</td><td>Is the program in the list under <b>Programs</b>? If not, check its settings against section 3.</td></tr>
 </table>
+<h3>Seeing what works with your radio</h3>
+<p>The download has a second program, <b>catbridge-probe</b>. It reads your radio for half a minute and prints what it gets, and what your radio doesn't give. It only asks, and never transmits. To see power and SWR too, transmit yourself while it runs.</p>
+<ol><li><b>Quit CAT Bridge</b>, and close any other program that uses the radio's port.</li>
+<li><b>Open PowerShell</b>, or a terminal, in the folder with CAT Bridge. On Windows 11, right-click an empty spot in that folder and choose <b>Open in Terminal</b>.</li>
+<li><b>Find your radio's name.</b> Put your maker in place of icom.<pre>./catbridge-probe -list -radio icom</pre></li>
+<li><b>Read the radio.</b> Put in your own radio, port and speed, the same ones as in section 2.<pre>./catbridge-probe -radio "IC-7300" -port COM3 -baud 19200</pre></li></ol>
+<p>If your radio isn't an FTDX-5000, please send us what it prints, as below. That tells everybody with the same radio what to expect.</p>
 <h3>Asking for help</h3>
 <p>Press <b>About</b>, then <b>Copy</b>, and paste that into your message. Add a picture of the window: the date, the time and the version are always in its top right corner. Look the text over first, as it can show a folder name with your user name in it. Questions and problems go to <a href="https://github.com/timhavens/catbridge/issues">github.com/timhavens/catbridge/issues</a>, where everybody can read them.</p>
 <h3>Going back to how it was</h3>

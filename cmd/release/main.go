@@ -63,29 +63,36 @@ func run() error {
 	}
 	var sums strings.Builder
 	for _, t := range targets {
-		program, flags := "catbridge", "-s -w"
-		if t.system == "windows" {
-			program, flags = "catbridge.exe", "-s -w -H=windowsgui"
+		var all []file
+		for _, program := range []string{"catbridge", "catbridge-probe"} {
+			name, flags := program, "-s -w"
+			if t.system == "windows" {
+				if name += ".exe"; program == "catbridge" {
+					flags += " -H=windowsgui" // the probe is for a terminal
+				}
+			}
+			built := filepath.Join(*out, "building")
+			c := exec.Command("go", "build", "-trimpath", "-ldflags", flags, "-o", built, "./cmd/"+program)
+			c.Env = append(os.Environ(), "GOOS="+t.system, "GOARCH="+t.arch, "CGO_ENABLED=0")
+			c.Stderr = os.Stderr
+			if err := c.Run(); err != nil {
+				return fmt.Errorf("%s: %w", t.name, err)
+			}
+			b, err := os.ReadFile(built)
+			if err != nil {
+				return err
+			}
+			os.Remove(built)
+			all = append(all, file{name, 0o755, b})
 		}
-		built := filepath.Join(*out, "building")
-		c := exec.Command("go", "build", "-trimpath", "-ldflags", flags, "-o", built, "./cmd/catbridge")
-		c.Env = append(os.Environ(), "GOOS="+t.system, "GOARCH="+t.arch, "CGO_ENABLED=0")
-		c.Stderr = os.Stderr
-		if err := c.Run(); err != nil {
-			return fmt.Errorf("%s: %w", t.name, err)
-		}
-		b, err := os.ReadFile(built)
-		if err != nil {
-			return err
-		}
-		os.Remove(built)
-		all, name, pack := append([]file{{program, 0o755, b}}, with...), "catbridge-"+*version+"-"+t.name, tarred
+		name, pack := "catbridge-"+*version+"-"+t.name, tarred
 		if t.system == "windows" {
 			name, pack = name+".zip", zipped
 		} else {
 			name += ".tar.gz"
 		}
-		if b, err = pack(all); err != nil {
+		b, err := pack(append(all, with...))
+		if err != nil {
 			return err
 		}
 		if err := os.WriteFile(filepath.Join(*out, name), b, 0o644); err != nil {

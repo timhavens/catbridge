@@ -19,7 +19,7 @@ input[type=number] { width:84px; } label { color:var(--dim); } button, select, i
 <div class="row"><span id="hz">–</span><span id="mode"></span><span id="notx" class="dim"></span><span class="grow"></span><span id="b" class="dim"></span></div>
 <div class="meters"><span>S-meter</span><span class="bar"><i id="sb"></i></span><b id="sv"></b><span>Power</span><span class="bar"><i id="pb"></i></span><b id="pv"></b><span>SWR</span><span class="bar"><i id="wb"></i></span><b id="wv"></b><span>ALC</span><span class="bar"><i id="ab"></i></span><b id="av"></b></div></section>
 <section id="ports" hidden><h2>Step 1: your radio</h2><form id="use"><div class="set">
-<label for="model">Radio</label><div><select id="model"><option value="ftdx5000">Yaesu FTDX-5000</option></select><p>The make and model of your transceiver. Pick the exact one: the wrong model can send your radio commands that it doesn't understand. <span id="ham"></span></p></div>
+<label for="model">Radio</label><div><select id="model" required><option value="">Choose your radio</option><option value="ftdx5000">Yaesu FTDX-5000</option></select><p>The make and model of your transceiver. Pick the exact one: the wrong model can send your radio commands that it doesn't understand. <span id="ham"></span></p></div>
 <label for="com" id="comis">COM port</label><div><input type="text" id="com" size="8" autocomplete="off" spellcheck="false" placeholder="COM port" required pattern="\s*[Cc][Oo][Mm][1-9][0-9]{0,2}\s*" title="As Windows names it: COM and a number"><p id="where">The port your radio's CAT cable or USB lead is on. To find it, right-click the Start button, open <b>Device Manager</b>, and open <b>Ports (COM &amp; LPT)</b>. If you can't tell which it is, unplug the radio's cable and see which one goes away. If your radio worked with another program before, use the CAT port from that program's settings. If there is a separate port for PTT, that's not the one.</p></div>
 <label for="baud">Speed</label><div><select id="baud"><option>1200</option><option>2400</option><option>4800</option><option selected>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select><p>It has to be the same as in your radio's own menu, where it's called CAT rate, CI-V baud rate or something like it. On the FTDX-5000 it's menu 032. If you never changed it there, look it up in the radio's manual.</p></div>
 </div><div class="row"><button>Connect</button><span id="used" class="bad" role="status"></span></div>
@@ -27,7 +27,7 @@ input[type=number] { width:84px; } label { color:var(--dim); } button, select, i
 <h2 class="next">Step 2: where your programs connect</h2><p><b>Leave these as they are</b> unless CAT Bridge says that another program has one. They are not COM ports. They are numbers by which programs on this computer find CAT Bridge. If you change one, put the same number in that program's settings. 0 turns one off.</p><form id="tcp"><div class="set">
 <label for="tcp-commander">DXLab Commander</label><div><input type="number" id="tcp-commander" name="commander" min="0" max="65535" required><p>For JTDX, WSJT-X and others with the rig set to <b>DX Lab Suite Commander</b>, and for DXKeeper and SpotCollector. Usually 52002. Commander itself has to be closed.</p></div>
 <label for="tcp-hamlib">Hamlib NET rigctl</label><div><input type="number" id="tcp-hamlib" name="hamlib" min="0" max="65535" required><p>For JTDX, WSJT-X and others with the rig set to <b>Hamlib NET rigctl</b>. Type <b id="net">127.0.0.1:4532</b> as the network server there. Use this one if you want the S-meter and power in JTDX. Usually 4532.</p></div>
-<label for="tcp-yaesu">Yaesu CAT</label><div><input type="number" id="tcp-yaesu" name="yaesu" min="0" max="65535" required><p>Only for a program that speaks Yaesu CAT over the network. Most people never need it. Usually 14510.</p></div>
+<label for="tcp-yaesu">Yaesu CAT</label><div><input type="number" id="tcp-yaesu" name="yaesu" min="0" max="65535" required><p>Only for a program that speaks the Yaesu FTDX-5000's CAT over the network. Whatever your radio is, it looks like an FTDX-5000 there. Most people never need it. Usually 14510.</p></div>
 <label for="tcp-page">This window</label><div><input type="number" id="tcp-page" name="page" min="1024" max="65535" required><p>The address of the window you are looking at. Usually 8098.</p></div>
 </div><div class="row"><button>Save</button><button type="button" id="usual">Fill in the usual numbers</button><span id="saved" role="status"></span></div>
 <p class="dim">A change here takes effect the next time CAT Bridge starts<span id="how">: right-click its icon by the clock, choose Quit, and start it again</span>.</p></form></section>
@@ -45,7 +45,7 @@ async function radios(choice) {
   asked = true;
   let all; try { all = await (await fetch("/radios")).json(); } catch { asked = false; return; }
   const by = new Map();
-  for (const m of all.list) { if (!by.has(m.maker)) by.set(m.maker, []); by.get(m.maker).push(new Option(m.name + (m.status === "Stable" ? "" : ` (${m.status.toLowerCase()})`), "hamlib:" + m.id)); }
+  for (const m of all.list) { if (m.maker === "Yaesu" && m.name === "FTDX-5000" && choice !== "hamlib:" + m.id) continue; if (!by.has(m.maker)) by.set(m.maker, []); by.get(m.maker).push(new Option(m.name + (m.status === "Stable" ? "" : ` (${m.status.toLowerCase()})`), "hamlib:" + m.id)); }
   for (const [maker, list] of by) { const g = document.createElement("optgroup"); g.label = maker; g.append(...list); $("model").append(g); }
   if (choice) $("model").value = choice;
   $("ham").textContent = all.say ? "The list has only the FTDX-5000, because " + all.say + "." : ""; $("model").title = all.hamlib ? "The others are by Hamlib " + all.hamlib : "";
@@ -88,8 +88,8 @@ function show(s) {
   say("ok", r.ok ? `Connected, ${r.rate.toFixed(0)} answers a second` : r.say || "Connecting…"); $("ok").className = r.ok ? "ok" : "bad";
   say("port", s.port ? `${s.port}, ${s.baud} baud` : ""); $("again").hidden = !r.stopped || !s.port; $("choose").hidden = s.fixed; say("name", r.name || "No radio yet");
   $("ports").hidden = s.fixed || !(choosing || !s.port || r.stopped); $("choose").setAttribute("aria-expanded", String(!$("ports").hidden)); if (r.ok && chose === s.port) { choosing = false; chose = ""; }
-  if (!$("ports").hidden && !asked) radios(s.choice);
-  if (first && s.port) { $("com").value = s.port; $("baud").value = s.baud; } first = false; $("sim").hidden = $("simbox").hidden = !s.sim; $("tx").hidden = !r.tx; $("radio").classList.toggle("on", r.tx); $("radio").style.opacity = r.ok ? "" : .6;
+  if (!$("ports").hidden && !asked) radios(s.port ? s.choice : "");
+  if (first && s.port) { $("model").value = s.choice; $("com").value = s.port; $("baud").value = s.baud; } first = false; $("sim").hidden = $("simbox").hidden = !s.sim; $("tx").hidden = !r.tx; $("radio").classList.toggle("on", r.tx); $("radio").style.opacity = r.ok ? "" : .6;
   say("hz", mhz(r.hz)); say("mode", r.mode); say("b", (r.split ? "Split, sends on " : "VFO B ") + mhz(r.hz_b) + " " + r.mode_b + (r.antenna[0] ? ` · ANT ${r.antenna[0]}` : ""));
   const lacks = m => (r.lacks || []).includes(m); say("notx", r.ok && lacks("tx") ? "This radio doesn't tell when it transmits" : "");
   const bar = (id, part, text) => { $(id + "b").style.width = Math.max(0, Math.min(100, part * 100)) + "%"; say(id + "v", text); };

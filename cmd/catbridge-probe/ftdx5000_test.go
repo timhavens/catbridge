@@ -32,7 +32,7 @@ func (f *fakeRadio) Read(b []byte) (int, error) {
 func TestProbe(t *testing.T) {
 	f := &fakeRadio{id: "ID0362;"}
 	var out bytes.Buffer
-	if err := run(&radio{port: f, wait: 50 * time.Millisecond}, &out, 30*time.Millisecond, 10*time.Millisecond); err != nil {
+	if err := run5000(&radio{port: f, wait: 50 * time.Millisecond}, &out, 30*time.Millisecond, 10*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"VFO A's antenna: ANT 3\n", "VFO B's antenna: ANT 2, and receives on RX ANT\n", "50.313000 MHz PKT-U  S 120  Power 200  SWR 15  ALC 90  Comp 0  Amps -  Volts 180\n", "Highest:  S 120  Power 200"} {
@@ -43,7 +43,7 @@ func TestProbe(t *testing.T) {
 	// Another radio is asked nothing more, and a silent one gives an error.
 	for _, id := range []string{"ID0310;", ""} {
 		f = &fakeRadio{id: id}
-		if err := run(&radio{port: f, wait: 20 * time.Millisecond}, &out, time.Second, time.Second); err == nil || len(f.sent) != 1 {
+		if err := run5000(&radio{port: f, wait: 20 * time.Millisecond}, &out, time.Second, time.Second); err == nil || len(f.sent) != 1 {
 			t.Errorf("%q: %v, sent %v", id, err, f.sent)
 		}
 	}

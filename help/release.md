@@ -14,6 +14,8 @@ Unpack it and start `catbridge`. **`HELP.pdf`**, which comes with it, goes throu
 
 The programs aren't signed, so Windows and macOS warn at the first start. `HELP.pdf` says what to press. `SHA256SUMS.txt` has the checksums.
 
+**Not an FTDX-5000?** `catbridge-probe`, also in the download, reads your radio for half a minute and prints what works. `HELP.pdf` says how.
+
 **How far it was tried**
 - On a radio: Windows with a Yaesu FTDX-5000 only.
 - About 280 other radios, by Icom, Yaesu, Kenwood, Elecraft and more, can be chosen by way of [Hamlib](https://hamlib.github.io). None of those has been tried on a real one yet.

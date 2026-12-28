@@ -1,11 +1,11 @@
-// catbridge shares one transceiver, a Yaesu FTDX-5000, between programs: what LP-Bridge
-// does, with the radio's meters too. NOTES.md has why and how far it is.
+// catbridge shares one transceiver between programs, and shows its meters: a Yaesu FTDX-5000
+// by its own driver, others by Hamlib. NOTES.md has why and how far it is.
 //
-// It never makes the radio transmit: what may be sent is a closed list (internal/ftdx5000),
-// whichever program asks.
+// It never makes the radio transmit: what may be sent is a closed list (internal/ftdx5000
+// and internal/hamlib), whichever program asks.
 //
 // It opens no COM port but the one that was named in its window or by -port: none is guessed
-// or tried. A port on which no FTDX-5000 answers is closed and left alone, and isn't kept
+// or tried. A port on which the radio doesn't answer is closed and left alone, and isn't kept
 // for the next start.
 package main
 
@@ -335,7 +335,7 @@ func run() error {
 		to         *int
 		name, what string
 	}{{&p.Page, "http", "the window's page"}, {&p.Commander, "commander", "programs set to DXLab Commander, with Commander closed"},
-		{&p.Hamlib, "hamlib", "programs set to Hamlib NET rigctl"}, {&p.Yaesu, "yaesu", "programs that speak Yaesu CAT over TCP"}} {
+		{&p.Hamlib, "hamlib", "programs set to Hamlib NET rigctl"}, {&p.Yaesu, "yaesu", "programs that speak an FTDX-5000's CAT over TCP"}} {
 		at[flag.Int(v.name, -1, "the port at 127.0.0.1 for "+v.what+", for this time: 0 for none. Without it, the one in the settings")] = v.to
 	}
 	window := flag.Bool("window", true, "open the window")

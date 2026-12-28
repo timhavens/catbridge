@@ -71,7 +71,7 @@ To see it without a radio: `go run ./cmd/catbridge -sim`, or `-dummy` for Hamlib
 | JTDX, WSJT-X | DX Lab Suite Commander | `127.0.0.1:52002` |
 | JTDX, WSJT-X with S-meter and power | Hamlib NET rigctl | `127.0.0.1:4532` |
 | DXKeeper, SpotCollector | none: they find it as they find Commander | |
-| Programs with Yaesu CAT over TCP | the radio's own language | `127.0.0.1:14510` |
+| Programs with Yaesu CAT over TCP | Yaesu FTDX-5000, whatever your radio is | `127.0.0.1:14510` |
 
 These are the usual ports. **Settings** in the window changes or turns off each one, and `catbridge.exe -h` lists the options for a single start. Only programs on the same PC can connect.
 
@@ -79,9 +79,18 @@ These are the usual ports. **Settings** in the window changes or turns off each 
 
 **Look only**, beside a program in the window, lets it read the radio without changing it.
 
-## Also here
+## Trying a radio
 
-`cmd/ftdx5000-probe` reads an FTDX-5000's frequency, mode, antennas and meters once, and prints them.
+`catbridge-probe`, which comes with the downloads, reads one radio for half a minute and prints what it gets: frequency, mode, split, whether it transmits, S-meter, power, SWR and ALC, and which of these it doesn't give. It only asks, and never transmits. Close CAT Bridge first, open PowerShell or a terminal in its folder, and type:
+
+```
+./catbridge-probe -list -radio icom
+./catbridge-probe -radio "IC-7300" -port COM3 -baud 19200
+```
+
+Use your own radio, port and speed. What it prints is good to paste into an [issue](https://github.com/timhavens/catbridge/issues). `-dummy` shows it without a radio. To build it, use `./cmd/catbridge-probe` in place of `./cmd/catbridge`, on Windows without `-H=windowsgui`.
+
+## More
 
 [NOTES.md](NOTES.md) has how it works, what was tried on a radio, and what is next.
 

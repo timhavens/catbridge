@@ -52,7 +52,7 @@ func Open(name string, baud int, rts bool) (*os.File, error) {
 	h, err := syscall.CreateFile(path, syscall.GENERIC_READ|syscall.GENERIC_WRITE, 0, nil, syscall.OPEN_EXISTING, 0, 0)
 	switch {
 	case errors.Is(err, syscall.ERROR_ACCESS_DENIED):
-		return nil, fmt.Errorf("another program has %s: close Commander and LP-Bridge first", name)
+		return nil, fmt.Errorf("another program has %s: close it first", name)
 	case err != nil:
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}

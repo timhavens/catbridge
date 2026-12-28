@@ -1,24 +1,15 @@
-// ftdx5000-probe reads a Yaesu FTDX-5000's frequency, mode, antennas and meters over its CAT
-// port, and shows how fast that goes.
-// CAT Bridge and any other program on the port have to be closed, as only one program can hold the port.
-//
-// It only reads. What it can send is the closed list in questions, and the lines of
-// the port that can key a transmitter, RTS and DTR, are off unless -rts is given.
-// To see power, SWR and ALC the operator transmits, not this program.
 package main
+
+// The FTDX-5000 is asked straight, not by Hamlib: that gives its antennas and three meters more.
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"io"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
-
-	"catbridge/internal/serial"
 )
 
 // questions are from Yaesu's CAT manual, each in its form that only asks. TX; is left
@@ -116,7 +107,7 @@ func (r *radio) antenna(q string) (string, error) {
 	return "ANT " + a[:1], nil
 }
 
-func run(r *radio, out io.Writer, long, every time.Duration) error {
+func run5000(r *radio, out io.Writer, long, every time.Duration) error {
 	id, err := r.ask("ID;")
 	if err != nil {
 		return fmt.Errorf("%w. Is this the CAT port, is the speed the radio's (menu 032), and does it need -rts (menu 034)?", err)
@@ -165,27 +156,4 @@ func run(r *radio, out io.Writer, long, every time.Duration) error {
 	}
 	fmt.Fprintf(out, "\nFrequency, mode and %d meters took %d ms on average, %d ms at most. %d answers missed.\n", len(meters), (busy / time.Duration(rounds)).Milliseconds(), slowest.Milliseconds(), missed)
 	return nil
-}
-
-func main() {
-	name := flag.String("port", "", "the CAT port of the radio, once it is known for sure: opening a wrong port can disturb what is on it. Never the one for PTT")
-	baud := flag.Int("baud", 38400, "its speed, as in the radio's menu 032: 4800, 9600, 19200 or 38400")
-	rts := flag.Bool("rts", false, "switch RTS on, which the radio waits for with menu 034 on. Not on a port that does PTT: it would transmit")
-	long := flag.Duration("for", 30*time.Second, "how long to read the meters")
-	every := flag.Duration("every", 500*time.Millisecond, "how often")
-	flag.Parse()
-	if *name == "" || !slices.Contains([]int{4800, 9600, 19200, 38400}, *baud) {
-		fmt.Fprintln(os.Stderr, "Reads an FTDX-5000's meters. Close Commander first, and LP-Bridge if it runs. Give the radio's CAT port, never the PTT one:")
-		flag.PrintDefaults()
-		os.Exit(2)
-	}
-	port, err := serial.Open(*name, *baud, *rts)
-	if err == nil {
-		err = run(&radio{port: port, wait: time.Second}, os.Stdout, *long, *every)
-		port.Close()
-	}
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
 }

@@ -28,7 +28,7 @@ State of 2026-12-28.
 - A refused command is shown in the window. The program isn't told, as it would hang up.
 - Not offered with `-sim`, as a simulated frequency has no place in a log.
 
-**Yaesu CAT over TCP** (`raw.go`): the radio's own language, by the closed list.
+**Yaesu CAT over TCP** (`raw.go`): an FTDX-5000's language, by the closed list. Any other radio looks like an FTDX-5000 there.
 
 ## Tried on an FTDX-5000
 
@@ -69,4 +69,4 @@ Built on 2026-12-28 (`internal/hamlib`), and tried with Hamlib's own simulated r
 - Watts, SWR and S-meter are as Hamlib gives them. Antennas aren't read or chosen.
 - Hamlib isn't given along with this. Its license is LGPL for the library and GPL for `rigctl`.
 
-To be tried first with a real one: any that is at hand, with its COM port confirmed.
+To be tried first with a real one: any that is at hand, with its COM port confirmed. `catbridge-probe` (`cmd/catbridge-probe`) is for that: it reads by the same drivers and closed lists, only asks, and tells what the radio doesn't give. Tried with Hamlib's simulated radio (2026-12-28).
