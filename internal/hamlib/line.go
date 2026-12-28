@@ -18,7 +18,15 @@ import (
 // does, isn't there, nor are the tuner, Morse, voice memories, power on and off, and raw commands.
 var requests = regexp.MustCompile(`^(f|m|t|s|i|x|l (STRENGTH|SWR|ALC|RFPOWER_METER_WATTS)|[FI] [0-9]{5,11}|[MX] [A-Z]{2,6} -1|S (0 (VFOA|Main)|1 (VFOB|Sub)))$`)
 
-const prompt = "Rig command: "
+// mark goes after each request. rigctl answers it out of its own settings and the radio hears
+// nothing of it, so its answer is where the request's own ends. The prompt can't tell that:
+// a rigctl made with libedit, as Homebrew's is, writes none to another program.
+const (
+	mark   = `\chk_vfo`
+	prompt = "Rig command: "
+)
+
+var marked = regexp.MustCompile(`(?i)chkvfo:? *[0-9]+\r?\n`)
 
 var (
 	openWait = 15 * time.Second // Hamlib tries several times itself
@@ -91,7 +99,10 @@ func Open(o Options) (*Line, error) {
 		return nil, fmt.Errorf("Hamlib can't be started: %w", err)
 	}
 	go l.listen(out)
-	if _, err = l.answer(openWait); err == nil {
+	if _, err = io.WriteString(l.in, mark+"\n"); err == nil {
+		_, err = l.answer(openWait)
+	}
+	if err == nil {
 		_, err = l.ask("f")
 	}
 	if err != nil {
@@ -105,7 +116,7 @@ func Open(o Options) (*Line, error) {
 	return l, nil
 }
 
-// listen gives each answer: what comes before the next prompt.
+// listen gives each answer: what comes before the next mark's.
 func (l *Line) listen(out io.Reader) {
 	defer func() { l.cmd.Wait(); close(l.over) }()
 	defer close(l.from)
@@ -114,11 +125,12 @@ func (l *Line) listen(out io.Reader) {
 		n, err := out.Read(buf)
 		text += string(buf[:n])
 		for {
-			one, rest, ok := strings.Cut(text, prompt)
-			if !ok {
+			at := marked.FindStringIndex(text)
+			if at == nil {
 				break
 			}
-			text = rest
+			one := strings.ReplaceAll(text[:at[0]], prompt, "")
+			text = text[at[1]:]
 			l.from <- strings.ReplaceAll(one, "\r", "")
 		}
 		if err != nil {
@@ -148,7 +160,7 @@ func (l *Line) ask(q string) ([]string, error) {
 	if !requests.MatchString(q) {
 		return nil, fmt.Errorf("%q: %w", q, ftdx5000.ErrRefused)
 	}
-	if _, err := io.WriteString(l.in, q+"\n"); err != nil {
+	if _, err := io.WriteString(l.in, q+"\n"+mark+"\n"); err != nil {
 		return nil, errGone
 	}
 	a, err := l.answer(askWait)

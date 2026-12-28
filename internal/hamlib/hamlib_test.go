@@ -42,10 +42,17 @@ func fake(log string) {
 		return
 	}
 	hz, mode, split, hzB, modeB := "432100000", "PKTUSB", "0", "7000000", "CW"
-	in := bufio.NewScanner(os.Stdin)
+	in, prompt := bufio.NewScanner(os.Stdin), prompt
+	if has("mac") {
+		prompt = ""
+	}
 	fmt.Print("\r\n" + prompt)
 	for in.Scan() {
 		q := in.Text()
+		if q == mark {
+			fmt.Print("ChkVFO: 0\r\n\r\n" + prompt)
+			continue
+		}
 		fmt.Fprintln(f, q)
 		a, w := "", strings.Fields(q)
 		switch w[0] {
@@ -122,7 +129,13 @@ func (s stand) asked() []string {
 }
 
 func TestLine(t *testing.T) {
-	l := open(t, "")
+	for _, is := range []string{"", "mac"} {
+		t.Run(is, func(t *testing.T) { testLine(t, is) })
+	}
+}
+
+func testLine(t *testing.T, is string) {
+	l := open(t, is)
 	for _, v := range [][2]string{
 		{"ID;", "ID0362;"}, {"IF;", "IF001432100000+000000C00000;"}, {"FA;", "FA432100000;"}, {"MD0;", "MD0C;"}, {"TX;", "TX0;"}, {"FT;", "FT0;"},
 		{"OI;", "?;"}, {"SM0;", "SM0092;"}, {"RM5;", "RM5104;"}, {"RM6;", "RM6062;"}, {"RM4;", "?;"},
