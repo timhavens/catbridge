@@ -18,7 +18,7 @@ go build -ldflags "-H=windowsgui -s -w" -o bin/catbridge.exe ./cmd/catbridge
 
 1. Close any other program that has the radio's CAT port, and Commander.
 2. Start `catbridge.exe`.
-3. In its window choose the radio, the COM port and the speed, and press **Use this port**.
+3. In its window choose the radio, the COM port and the speed, and press **Connect**. The window says where to find each.
 
 The port is kept for the next start once the radio has answered on it. No COM port is guessed or tried.
 
