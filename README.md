@@ -1,16 +1,30 @@
 # CAT Bridge
 
-Shares one transceiver between several programs on one computer. It holds the radio's CAT port, and logging, spotting and digital-mode programs connect to it at the same time. Its window shows the radio, its meters, each program that is connected, and the traffic.
+Shares one transceiver between several programs on one computer. It works with the Yaesu FTDX-5000 directly, and is made for about 280 other radios by Icom, Yaesu, Kenwood, Elecraft, Ten-Tec, Xiegu and more, through [Hamlib](https://hamlib.github.io).
+
+It holds the radio's CAT port, and logging, spotting and digital-mode programs connect to it at the same time. Its window shows the radio, its meters, each program that is connected, and the traffic.
 
 It takes the place of DXLab Commander and of virtual COM port software for programs that can connect over the network or by Commander's DDE link.
-
-It has its own driver for the **Yaesu FTDX-5000**, which is the only radio it has been used with. About 300 others, by Icom, Kenwood, Yaesu, Elecraft and more, are reached through [Hamlib](https://hamlib.github.io). **None of those has been tried yet**, only Hamlib's own simulated radio.
 
 **It never transmits.** What may be sent to the radio is a closed list, without PTT, the tuner or the keyers. Each program keys the radio in its own way, as before.
 
 **New here?** Download it from [Releases](https://github.com/timhavens/catbridge/releases) and read [HELP.pdf](HELP.pdf). It goes through everything step by step: starting it, connecting the radio, setting up JTDX, WSJT-X and DXKeeper, and what to do when something is wrong.
 
 It runs on Windows, Linux and macOS, 64-bit. **It has been used with a radio on Windows only**; on the other two it has passed its automatic tests. They have no icon by the clock and no DDE link, as DXKeeper and SpotCollector are Windows programs.
+
+## Which radios
+
+| Radio | How | Tried |
+|---|---|---|
+| Yaesu FTDX-5000 | CAT Bridge's own driver | Yes, on the air |
+| About 280 others, such as the Icom IC-7300, Yaesu FT-991 and Kenwood TS-590S | Hamlib, version 4.7.2 here; another version can have more or fewer | **Not yet on a real one**, only on Hamlib's simulated radio |
+
+Choose yours by maker and model under **Settings**. Hamlib comes with WSJT-X and JTDX; without it the list has only the FTDX-5000. If you try another radio, please tell how it went, good or bad, under [Issues](https://github.com/timhavens/catbridge/issues).
+
+What to expect with the others:
+- Frequency, mode and split can be read and set, and the S-meter, power, SWR and ALC read, as far as Hamlib can do each with that radio. Antennas aren't read or chosen.
+- Only radios with a serial CAT port, which a USB cable to the radio often is too. Those that Hamlib reaches over the network or straight by USB, FlexRadio's among them, are in the list but can't be used.
+- About half of them don't tell Hamlib when they transmit. The window then says so, and shows no power.
 
 ## Building it
 
@@ -37,7 +51,12 @@ The program is then in `bin` and needs neither Go nor Git. It keeps its settings
 
 The port is kept for the next start once the radio has answered on it. No COM port is guessed or tried.
 
-The other radios need Hamlib on the PC. CAT Bridge looks for `rigctl.exe` in a folder `hamlib` beside it, on the path, and in `hamlib*`, `WSJT*` and `JTDX*` folders under Program Files and the system drive, as WSJT-X and JTDX come with it. `"hamlib"` in `catbridge.json` names another. Some radios, many Kenwoods among them, wait for RTS: start CAT Bridge with `-rts` for those, but never on a port that keys the radio by RTS.
+Every radio but the FTDX-5000 needs Hamlib's `rigctl`. CAT Bridge looks for it in a folder `hamlib` beside it and on the path, and then:
+- **Windows:** in `hamlib*`, `WSJT*` and `JTDX*` folders under Program Files and the system drive.
+- **Linux:** where `sudo apt install libhamlib-utils` puts it.
+- **macOS:** where `brew install hamlib` puts it, and in the WSJT-X and JTDX apps.
+
+`"hamlib"` in `catbridge.json` names another. Some radios, many Kenwoods among them, wait for RTS: start CAT Bridge with `-rts` for those, but never on a port that keys the radio by RTS.
 
 **On Linux and macOS never choose a port that also keys the radio.** The system raises RTS and DTR for a moment as a port opens, before any program can switch them off.
 
@@ -50,7 +69,7 @@ To see it without a radio: `go run ./cmd/catbridge -sim`, or `-dummy` for Hamlib
 | Program | Rig or radio setting | Address |
 |---|---|---|
 | JTDX, WSJT-X | DX Lab Suite Commander | `127.0.0.1:52002` |
-| JTDX with S-meter and power | Hamlib NET rigctl | `127.0.0.1:4532` |
+| JTDX, WSJT-X with S-meter and power | Hamlib NET rigctl | `127.0.0.1:4532` |
 | DXKeeper, SpotCollector | none: they find it as they find Commander | |
 | Programs with Yaesu CAT over TCP | the radio's own language | `127.0.0.1:14510` |
 
@@ -62,7 +81,7 @@ These are the usual ports. **Settings** in the window changes or turns off each 
 
 ## Also here
 
-`cmd/ftdx5000-probe` reads the radio's frequency, mode, antennas and meters once, and prints them.
+`cmd/ftdx5000-probe` reads an FTDX-5000's frequency, mode, antennas and meters once, and prints them.
 
 [NOTES.md](NOTES.md) has how it works, what was tried on a radio, and what is next.
 

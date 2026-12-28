@@ -16,7 +16,7 @@ The programs aren't signed, so Windows and macOS warn at the first start. `HELP.
 
 **How far it was tried**
 - On a radio: Windows with a Yaesu FTDX-5000 only.
-- About 300 other radios work by way of [Hamlib](https://hamlib.github.io). None of those has been tried yet.
+- About 280 other radios, by Icom, Yaesu, Kenwood, Elecraft and more, can be chosen by way of [Hamlib](https://hamlib.github.io). None of those has been tried on a real one yet.
 - Linux and macOS: the automatic tests, but no radio yet. DXKeeper and SpotCollector are Windows programs, so their link is there only.
 - On Linux and macOS the system switches a port's RTS and DTR on for a moment as it opens. **Don't choose a port that also keys your radio.**
 
