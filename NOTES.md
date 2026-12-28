@@ -59,6 +59,7 @@ Since 2026-12-28, from the same source.
 Built on 2026-12-28 (`internal/hamlib`), and tried with Hamlib's own simulated radio only, no real one.
 - The driver has any radio answer as an FTDX-5000 does, so that the rest of the program needs one language only. From 100 MHz up frequencies have more than its 8 digits.
 - It runs Hamlib's `rigctl` and talks to it over a pipe. `rigctld` would open a network port, by which any program on the PC could transmit.
+- After each request it asks `rigctl` for `\chk_vfo`, which the radio hears nothing of, and that answer marks the end of the one before. The prompt can't: Homebrew's `rigctl` is made with libedit, which writes none to another program (seen on GitHub's Mac, 2026-12-28).
 - **Never transmitting:** what Hamlib is asked is a closed list too (`requests` in `line.go`): frequency, mode, split and four meters. It has no PTT, tuner, Morse, voice memories, power switch or raw commands. A test keeps every other request out.
 - **The right radio:** Hamlib trusts the model it is given. It is taken for right once it gives a frequency; until then it is asked once and left alone. What Hamlib itself sends as it opens a port differs by radio, and on a wrong model or port that isn't checked.
 - RTS and DTR are told to stay off, and handshake with them. Whether they rise for a moment as Hamlib opens the port isn't checked. `-rts` and `-dtr` switch them on.
