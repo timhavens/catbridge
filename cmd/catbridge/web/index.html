@@ -7,13 +7,14 @@ section { background:var(--card); border:1px solid var(--line); border-radius:8p
 .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; } .grow { flex:1; } .dim { color:var(--dim); }
 #sim { color:var(--amber); font-weight:600; } #tx { background:#7a1f1a; color:#fff; border-radius:4px; padding:1px 8px; font-weight:700; } [hidden] { display:none !important; }
 #hz { font-size:32px; font-weight:300; font-variant-numeric:tabular-nums; } .ok { color:var(--green); } .bad { color:var(--red); }
+#stamp { font-variant-numeric:tabular-nums; font-size:12px; white-space:nowrap; } dialog { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; max-width:min(620px, 92vw); } dialog::backdrop { background:#000a; } h1 { font-size:18px; margin:0; } dl { display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0 0 14px; } dt { color:var(--dim); } dd { margin:0; overflow-wrap:anywhere; } a { color:var(--blue); }
 #radio.on { border-color:var(--red); }
 .meters { display:grid; grid-template-columns:60px 1fr 110px; gap:5px 10px; align-items:center; margin-top:6px; } .bar { height:9px; background:#0a111b; border-radius:5px; overflow:hidden; } .bar i { display:block; height:100%; width:0; background:var(--green); transition:width .15s; } .meters b { text-align:right; font-weight:500; font-variant-numeric:tabular-nums; }
 table { width:100%; border-collapse:collapse; } th { text-align:left; color:var(--dim); font-weight:500; font-size:12px; } td, th { padding:3px 8px 3px 0; white-space:nowrap; } td.last { font-family:ui-monospace,Consolas,monospace; font-size:12px; max-width:170px; overflow:hidden; text-overflow:ellipsis; }
 input[type=number] { width:84px; } label { color:var(--dim); } button, select, input[type=text], input[type=number] { background:#1a283b; color:var(--text); border:1px solid #35506e; border-radius:5px; padding:3px 10px; font:inherit; } button { cursor:pointer; } button[aria-pressed=true] { background:#1672c4; border-color:var(--blue); } :focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
 #talk { flex:1; min-height:140px; display:flex; flex-direction:column; } #log { flex:1; min-height:60px; overflow-y:auto; font:12px/1.5 ui-monospace,Consolas,monospace; background:#0a111b; border-radius:5px; padding:6px 8px; } #log div { white-space:pre-wrap; overflow-wrap:anywhere; } #talk.shut { flex:none; min-height:0; } #talk.shut :is(#log, #ask, #own, #hold, #clear) { display:none; } #log .no { color:var(--red); }
 </style></head><body>
-<section id="radio"><div class="row"><b id="name">No radio yet</b><span id="sim" hidden>Simulated</span><span id="port" class="dim"></span><span id="ok"></span><button type="button" id="again" hidden>Try again</button><button type="button" id="choose" aria-expanded="false">Settings</button><span class="grow"></span><span id="tx" hidden>ON THE AIR</span></div>
+<section id="radio"><div class="row"><b id="name">No radio yet</b><span id="sim" hidden>Simulated</span><span id="port" class="dim"></span><span id="ok"></span><button type="button" id="again" hidden>Try again</button><button type="button" id="choose" aria-expanded="false">Settings</button><button type="button" id="about">About</button><span class="grow"></span><span id="tx" hidden>ON THE AIR</span><span id="stamp" class="dim" title="Now, and the commit of this version"></span></div>
 <div class="row"><span id="hz">–</span><span id="mode"></span><span id="notx" class="dim"></span><span class="grow"></span><span id="b" class="dim"></span></div>
 <div class="meters"><span>S-meter</span><span class="bar"><i id="sb"></i></span><b id="sv"></b><span>Power</span><span class="bar"><i id="pb"></i></span><b id="pv"></b><span>SWR</span><span class="bar"><i id="wb"></i></span><b id="wv"></b><span>ALC</span><span class="bar"><i id="ab"></i></span><b id="av"></b></div></section>
 <section id="ports" hidden><h2>The radio</h2><form class="row" id="use"><select id="model" aria-label="Radio"><option value="ftdx5000">Yaesu FTDX-5000</option></select><input type="text" id="com" size="8" autocomplete="off" spellcheck="false" placeholder="COM port" aria-label="CAT port" required pattern="\s*[Cc][Oo][Mm][1-9][0-9]{0,2}\s*" title="As Windows names it: COM and a number"><select id="baud" aria-label="Speed"><option>1200</option><option>2400</option><option>4800</option><option selected>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select><button>Use this port</button><span id="used" class="bad" role="status"></span></form>
@@ -24,6 +25,7 @@ input[type=number] { width:84px; } label { color:var(--dim); } button, select, i
 <section id="simbox" hidden><h2>The simulated radio</h2><div class="row"><label>Signal <input type="range" id="simS" min="0" max="255"></label><button type="button" id="simDown">Dial −1 kHz</button><button type="button" id="simUp">Dial +1 kHz</button><button type="button" id="simTX">Transmit</button><button type="button" id="simOff">Switch off</button></div></section>
 <section id="talk"><div class="row"><h2 class="grow">Traffic</h2><button type="button" id="own" title="What CAT Bridge itself asks the radio, for the meters above">Its own</button><button type="button" id="hold">Hold</button><button type="button" id="clear">Clear</button><button type="button" id="hide" aria-expanded="true" aria-controls="log">Hide</button></div><div id="log"></div>
 <form class="row" id="ask" style="margin-top:8px"><input type="text" id="text" class="grow" autocomplete="off" spellcheck="false" placeholder="Ask the radio, such as FA; or SM0;" aria-label="Command for the radio"><button>Send</button><span id="got" class="dim" role="status"></span></form></section>
+<dialog id="what" aria-labelledby="whatis"><h1 id="whatis">CAT Bridge</h1><p>Shares one transceiver between several programs. It never transmits.</p><dl id="facts"></dl><form method="dialog" class="row"><button type="button" id="copy">Copy</button><span id="copied" class="dim" role="status"></span><span class="grow"></span><button>Close</button></form></dialog>
 <script>
 const $ = id => document.getElementById(id), say = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
 const TCP = ["commander", "hamlib", "yaesu", "page"], USUAL = {commander: 52002, hamlib: 4532, yaesu: 14510, page: 8098}, fill = p => TCP.forEach(n => $("tcp").elements[n].value = p[n]);
@@ -101,6 +103,15 @@ $("hold").onclick = () => { hold = !hold; $("hold").setAttribute("aria-pressed",
 $("clear").onclick = () => $("log").replaceChildren();
 $("own").onclick = () => { own = !own; after = 0; $("log").replaceChildren(); $("own").setAttribute("aria-pressed", String(own)); tick(); };
 $("ask").onsubmit = async e => { e.preventDefault(); try { say("got", await post("/send", {text: $("text").value}) || "Done"); } catch (err) { say("got", err.message); } tick(); };
+const stamp = () => { const d = new Date(), two = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`; };
+$("about").onclick = async () => {
+  let a; try { a = await (await fetch("/about")).json(); } catch { return; }
+  const facts = [["Version", a.commit ? a.commit + (a.changed ? ", with changes since" : "") : "built without a commit"], ["Of", a.when ? a.when.replace("T", " ").replace("Z", " UTC") : "–"], ["Radio", $("name").textContent + ($("port").textContent && ", " + $("port").textContent)], ["Hamlib", a.hamlib], ["Built with", a.system], ["Window opened", began], ["Home", a.home]];
+  $("facts").replaceChildren(...facts.flatMap(([k, v]) => { const t = document.createElement("dt"), d = document.createElement("dd"); t.textContent = k; if (k === "Home") { const l = document.createElement("a"); l.href = v; l.target = "_blank"; l.rel = "noopener"; l.textContent = v; d.append(l); } else d.textContent = v; return [t, d]; }));
+  $("copy").onclick = async () => { try { await navigator.clipboard.writeText("CAT Bridge, " + stamp() + "\n" + facts.map(f => f.join(": ")).join("\n")); say("copied", "Copied"); } catch { say("copied", "It can't be copied here"); } };
+  say("copied", ""); $("what").showModal();
+};
+const began = stamp();
 $("choose").onclick = () => { choosing = !choosing; tick(); };
 $("use").onsubmit = async e => { e.preventDefault(); const port = $("com").value.trim().toUpperCase(); try { await post("/port", {radio: $("model").value, port, baud: +$("baud").value}); chose = port; choosing = true; say("used", ""); } catch (err) { say("used", err.message); } tick(); };
 $("usual").onclick = () => fill(USUAL);
@@ -109,5 +120,5 @@ $("again").onclick = () => post("/again", {}).then(tick, tick);
 const sim = q => post("/sim", q).then(tick);
 $("simS").oninput = e => sim({S: +e.target.value}); $("simDown").onclick = () => sim({Turn: -1000}); $("simUp").onclick = () => sim({Turn: 1000});
 $("simTX").onclick = () => sim({TX: !now.sim.On}); $("simOff").onclick = () => sim({Silent: !now.sim.Silent});
-setInterval(tick, 200); tick();
+setInterval(() => say("stamp", stamp() + (now ? " · " + now.version : "")), 250); setInterval(tick, 200); tick();
 </script></body></html>

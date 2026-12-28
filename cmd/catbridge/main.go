@@ -84,6 +84,7 @@ func (s *server) handler() http.Handler {
 	})
 	mux.HandleFunc("GET /state", s.state)
 	mux.HandleFunc("GET /radios", s.radios)
+	mux.HandleFunc("GET /about", s.about)
 	post := func(path string, do func(*http.Request) (any, error)) {
 		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
 			r.Body = http.MaxBytesReader(w, r.Body, 4096)
@@ -265,6 +266,7 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 	b := s.b
 	out := struct {
 		Program  string             `json:"program"`
+		Version  string             `json:"version"`
 		Radio    radioState         `json:"radio"`
 		Programs []program          `json:"programs"`
 		Traffic  []traffic          `json:"traffic"`
@@ -277,7 +279,7 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		Ports    ports              `json:"ports"` // at the next start
 		Later    bool               `json:"later"` // those aren't the ones in use now
 		Sim      *ftdx5000.SimState `json:"sim,omitempty"`
-	}{Program: "catbridge", Began: began, Ways: s.ways, Ports: s.ports, Programs: []program{}, Traffic: []traffic{}}
+	}{Program: "catbridge", Version: version.short(), Began: began, Ways: s.ways, Ports: s.ports, Programs: []program{}, Traffic: []traffic{}}
 	if s.link != nil {
 		out.Choice, out.Port, out.Baud = s.link.at()
 		out.Ports = s.link.ports()

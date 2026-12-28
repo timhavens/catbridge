@@ -39,6 +39,8 @@ To see it without a radio: `go run ./cmd/catbridge -sim`, or `-dummy` for Hamlib
 
 These are the usual ports. **Settings** in the window changes or turns off each one, and `catbridge.exe -h` lists the options for a single start. Only programs on the same PC can connect.
 
+**About** has the version, and the window always shows the time and the commit it was built from, so that a screenshot tells both. For that it has to be built in its git folder.
+
 **Look only**, beside a program in the window, lets it read the radio without changing it.
 
 ## Also here
