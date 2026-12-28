@@ -1,0 +1,450 @@
+// catbridge shares one transceiver, a Yaesu FTDX-5000, between programs: what LP-Bridge
+// does, with the radio's meters too. NOTES.md has why and how far it is.
+//
+// It never makes the radio transmit: what may be sent is a closed list (internal/ftdx5000),
+// whichever program asks.
+//
+// It opens no COM port but the one that was named in its window or by -port: none is guessed
+// or tried. A port on which no FTDX-5000 answers is closed and left alone, and isn't kept
+// for the next start.
+package main
+
+import (
+	"embed"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"sync"
+	"time"
+
+	"catbridge/internal/ftdx5000"
+	"catbridge/internal/serial"
+)
+
+//go:embed web/index.html
+var page embed.FS
+
+// lateConn gives up on a program that takes nothing, so that it can't hold up the others.
+type lateConn struct{ net.Conn }
+
+func (c lateConn) Write(b []byte) (int, error) {
+	c.SetWriteDeadline(time.Now().Add(time.Second))
+	return c.Conn.Write(b)
+}
+
+// listen takes programs from this PC only.
+func listen(addr string, serve func(io.ReadWriter, string)) (net.Listener, error) {
+	l, err := net.Listen("tcp4", addr)
+	if err != nil {
+		return nil, err
+	}
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				name := who(c)
+				if name == "" {
+					name = c.RemoteAddr().String()
+				}
+				serve(lateConn{c}, name)
+			}()
+		}
+	}()
+	return l, nil
+}
+
+type server struct {
+	b     *bridge
+	sim   *ftdx5000.Sim // nil: a real radio
+	link  *link         // nil: a simulated one
+	ports ports         // in use now
+	ways  []way
+}
+
+func (s *server) handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFileFS(w, r, page, "web/index.html")
+	})
+	mux.HandleFunc("GET /state", s.state)
+	post := func(path string, do func(*http.Request) (any, error)) {
+		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
+			r.Body = http.MaxBytesReader(w, r.Body, 4096)
+			a, err := do(r)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(a)
+		})
+	}
+	post("/look", func(r *http.Request) (any, error) {
+		var q struct {
+			Name string `json:"name"`
+			Only bool   `json:"only"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+			return nil, err
+		}
+		names := s.b.look(q.Name, q.Only)
+		if s.link != nil {
+			s.link.look(names)
+		}
+		return true, nil
+	})
+	you := &program{Name: "This window"}
+	post("/send", func(r *http.Request) (any, error) {
+		var q struct {
+			Text string `json:"text"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+			return nil, err
+		}
+		c := strings.ToUpper(strings.TrimSuffix(strings.TrimSpace(q.Text), ";")) + ";"
+		if _, err := ftdx5000.Check(c); err != nil {
+			s.b.note(you, c, "", false, true)
+			return nil, err
+		}
+		a, set, refused := s.b.pass(you, c)
+		s.b.note(you, c, a, set, refused)
+		if a == "" && !set {
+			return nil, errSilent
+		}
+		return a, nil
+	})
+	post("/port", func(r *http.Request) (any, error) {
+		var q struct {
+			Radio string `json:"radio"`
+			Port  string `json:"port"`
+			Baud  int    `json:"baud"`
+		}
+		if s.link == nil {
+			return nil, errors.New("the radio is a simulated one")
+		}
+		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+			return nil, err
+		}
+		return true, s.link.use(q.Radio, strings.ToUpper(strings.TrimSpace(q.Port)), q.Baud)
+	})
+	post("/ports", func(r *http.Request) (any, error) {
+		var q ports
+		if s.link == nil {
+			return nil, errors.New("the radio is a simulated one")
+		}
+		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+			return nil, err
+		}
+		return true, s.link.keepPorts(q)
+	})
+	mux.HandleFunc("GET /icon.png", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		w.Write(iconPNG(64, iconOn))
+	})
+	post("/again", func(*http.Request) (any, error) {
+		if !s.b.state().Stopped {
+			return nil, errors.New("it is trying already")
+		}
+		select {
+		case s.b.again <- true:
+		default:
+		}
+		return true, nil
+	})
+	post("/sim", func(r *http.Request) (any, error) {
+		var q struct {
+			S, Power, SWR *int
+			TX, Silent    *bool
+			Turn          int
+		}
+		if s.sim == nil {
+			return nil, errors.New("the radio isn't a simulated one")
+		}
+		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+			return nil, err
+		}
+		s.sim.Set(func(a *ftdx5000.SimState) {
+			for _, v := range []struct{ from, to *int }{{q.S, &a.S}, {q.Power, &a.Power}, {q.SWR, &a.SWR}} {
+				if v.from != nil {
+					*v.to = max(0, min(255, *v.from))
+				}
+			}
+			if q.TX != nil {
+				a.On = *q.TX
+			}
+			if q.Silent != nil {
+				a.Silent = *q.Silent
+			}
+			if hz := a.A + q.Turn; hz >= 30000 && hz <= 60000000 {
+				a.A = hz
+			}
+		})
+		return s.sim.State(), nil
+	})
+	safe := http.NewCrossOriginProtection().Handler(mux)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// By its own address only: another name for this PC would be a web site's trick.
+		if h, _, _ := net.SplitHostPort(r.Host); h != "127.0.0.1" && h != "localhost" {
+			http.Error(w, "open it at 127.0.0.1", http.StatusForbidden)
+			return
+		}
+		safe.ServeHTTP(w, r)
+	})
+}
+
+// state is all that the window shows: ?after= has the last traffic it has, ?own=1 is with
+// the bridge's own questions.
+// began tells one run from the next, for a window that stayed open.
+var began = time.Now().UnixMilli()
+
+func (s *server) state(w http.ResponseWriter, r *http.Request) {
+	var after int
+	fmt.Sscan(r.FormValue("after"), &after)
+	b := s.b
+	out := struct {
+		Program  string             `json:"program"`
+		Radio    radioState         `json:"radio"`
+		Programs []program          `json:"programs"`
+		Traffic  []traffic          `json:"traffic"`
+		Began    int64              `json:"began"`
+		Port     string             `json:"port,omitempty"`
+		Baud     int                `json:"baud,omitempty"`
+		Radios   []radio            `json:"radios"`
+		Ways     []way              `json:"ways"`
+		Ports    ports              `json:"ports"` // at the next start
+		Later    bool               `json:"later"` // those aren't the ones in use now
+		Sim      *ftdx5000.SimState `json:"sim,omitempty"`
+	}{Program: "catbridge", Began: began, Radios: radios, Ways: s.ways, Ports: s.ports, Programs: []program{}, Traffic: []traffic{}}
+	if s.link != nil {
+		out.Port, out.Baud = s.link.at()
+		out.Ports = s.link.ports()
+		out.Later = out.Ports != s.link.began
+	}
+	b.mu.Lock()
+	out.Radio = b.at
+	for _, p := range b.programs {
+		out.Programs = append(out.Programs, *p)
+	}
+	from := b.traffic
+	if r.FormValue("own") == "1" {
+		from = b.own
+	}
+	for _, t := range from {
+		if t.N > after {
+			out.Traffic = append(out.Traffic, t)
+		}
+	}
+	b.mu.Unlock()
+	if s.sim != nil {
+		at := s.sim.State()
+		out.Sim = &at
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(out)
+}
+
+func run() error {
+	sim := flag.Bool("sim", false, "a simulated FTDX-5000, and no COM port")
+	port := flag.String("port", "", "the radio's CAT port, COM and its number, for this time. Without it, the one that was chosen in the window. Only once it is known for sure, as opening a wrong port can disturb what is on it. Never the one for PTT")
+	baud := flag.Int("baud", 9600, "the speed of -port, as in the radio's menu 032: 4800, 9600, 19200 or 38400")
+	rts := flag.Bool("rts", false, "switch RTS on, which the radio waits for with menu 034 on. Not on a port that does PTT: it would transmit")
+	at := map[*int]*int{} // the flags, and what they change
+	p := ports{}
+	for _, v := range []struct {
+		to         *int
+		name, what string
+	}{{&p.Page, "http", "the window's page"}, {&p.Commander, "commander", "programs set to DXLab Commander, with Commander closed"},
+		{&p.Hamlib, "hamlib", "programs set to Hamlib NET rigctl"}, {&p.Yaesu, "yaesu", "programs that speak Yaesu CAT over TCP"}} {
+		at[flag.Int(v.name, -1, "the port at 127.0.0.1 for "+v.what+", for this time: 0 for none. Without it, the one in the settings")] = v.to
+	}
+	window := flag.Bool("window", true, "open the window")
+	file := flag.String("settings", settingsFile(), "where what was chosen in the window is kept")
+	icon := flag.String("icon", "", "only write the program's icon to this file")
+	flag.Parse()
+	title := "CAT Bridge" // the page's, by which its window is found
+	if *sim {
+		title += ", simulated"
+	}
+	if *icon != "" {
+		return os.WriteFile(*icon, iconFile(), 0o644)
+	}
+	if *sim && *port != "" {
+		return errors.New("want either -sim, a simulated radio, or -port with the real one's. No port was opened")
+	}
+	if *port != "" {
+		if err := serial.Check(*port, *baud); err != nil {
+			return err
+		}
+	}
+	kept := settings{Radio: radios[0].ID, Ports: usual}
+	kept.Ports.Commander = 0 // a simulated radio takes it only when it is told to
+	if !*sim {
+		var err error
+		if kept, err = loadSettings(*file); err != nil {
+			return err
+		}
+	}
+	p = kept.Ports
+	for n, to := range at {
+		if *n >= 0 {
+			*to = *n
+		}
+	}
+	if err := p.check(); err != nil {
+		return err
+	}
+	url := "http://" + address(p.Page) + "/"
+	l, err := net.Listen("tcp4", address(p.Page))
+	if err != nil {
+		if running(url) && *window {
+			return openWindow(url, title) // it runs already: only show it
+		}
+		return fmt.Errorf("the window's port is taken. Start this with -http and another, or change it in %s.\n\n%w", *file, err)
+	}
+	if p.Commander != 0 {
+		if err := free(address(p.Commander)); err != nil {
+			return err
+		}
+	}
+	s := &server{ports: p}
+	var b *bridge
+	what := "a simulated FTDX-5000"
+	if *sim {
+		s.sim = ftdx5000.NewSim(9600)
+		b = newBridge(s.sim.Open)
+	} else {
+		s.link = &link{file: *file, line: func(p string, n int) (io.ReadWriteCloser, error) { return serial.Open(p, n, *rts) }, kept: kept, began: kept.Ports, port: kept.Port, baud: kept.Baud}
+		if *port != "" {
+			s.link.port, s.link.baud = *port, *baud
+		}
+		b = newBridge(s.link.open)
+		b.found, s.link.b = s.link.found, b
+		for _, name := range kept.Look {
+			b.look(name, true)
+		}
+		if what = "an FTDX-5000 on " + s.link.port; s.link.port == "" {
+			what = "no port chosen yet"
+		}
+	}
+	s.b = b
+	defer b.close()
+	for _, v := range []struct {
+		name  string
+		port  int
+		serve func(io.ReadWriter, string)
+	}{{"DXLab Commander", p.Commander, b.serveDXLab}, {"Hamlib NET rigctl", p.Hamlib, b.serveRigctl}, {"Yaesu CAT over TCP", p.Yaesu, b.serveCAT}} {
+		if v.port == 0 {
+			continue
+		}
+		w := way{Name: v.name, Addr: address(v.port)}
+		if in, err := listen(w.Addr, v.serve); err != nil { // the window says so, and has the place to choose another
+			w.Say = "another program has it"
+			fmt.Fprintln(os.Stderr, v.name+":", err)
+		} else {
+			defer in.Close()
+		}
+		s.ways = append(s.ways, w)
+	}
+	go b.run()
+	fmt.Printf("CAT Bridge, with %s: %s\n", what, url)
+	for _, w := range s.ways {
+		fmt.Printf("%s: %s %s\n", w.Name, w.Addr, w.Say)
+	}
+	ended := make(chan error, 1)
+	go func() { ended <- http.Serve(l, s.handler()) }()
+	if *window {
+		if err := openWindow(url, title); err != nil {
+			fmt.Fprintln(os.Stderr, "The window:", err)
+		}
+	}
+	quit, left, once := make(chan struct{}), make(chan struct{}), sync.Once{}
+	ddeGone, ddeQuit := (<-chan struct{})(nil), make(chan struct{})
+	defer func() { // the programs are told that it goes
+		if ddeGone != nil {
+			select {
+			case <-ddeGone:
+			case <-time.After(2 * time.Second):
+			}
+		}
+	}()
+	defer close(ddeQuit)
+	if p.Commander != 0 && !*sim { // a simulated radio's frequency has no place in a log
+		var err error
+		if ddeGone, err = serveDDE(&dde{b: b, service: ddeName, topics: []string{"DDEServer", "CIV_CommanderUI"}, programs: ddePrograms}, ddeQuit); err != nil {
+			fmt.Fprintln(os.Stderr, "Commander's DDE link:", err)
+		}
+	}
+	defer close(left)
+	if err := tray(b.short, func() { openWindow(url, title) }, func() { once.Do(func() { close(quit) }) }, left); err != nil {
+		fmt.Fprintln(os.Stderr, "The icon by the clock:", err)
+	}
+	defer trayGone()
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt)
+	select {
+	case err := <-ended:
+		return err
+	case <-stop:
+		return nil
+	case <-quit:
+		return nil
+	}
+}
+
+// free is whether nothing answers at addr. Windows would let this program listen there beside
+// Commander, which listens for the whole network, and take its programs away from it.
+func free(addr string) error {
+	c, err := net.DialTimeout("tcp4", addr, time.Second)
+	if err != nil {
+		return nil
+	}
+	name := who(c)
+	c.Close()
+	if name == "" {
+		name = "a program"
+	}
+	return fmt.Errorf("%s has %s already. Close it first, or start this with -commander 0 to leave that to it. No COM port was opened", name, addr)
+}
+
+// short is what the icon by the clock shows.
+func (b *bridge) short() (text string, on, tx bool) {
+	s := b.state()
+	if !s.OK {
+		return "CAT Bridge: the radio isn't connected", false, false
+	}
+	text = fmt.Sprintf("CAT Bridge: %d.%03d %03d %s", s.Hz/1000000, s.Hz/1000%1000, s.Hz%1000, s.Mode)
+	if s.TX {
+		text += ", on the air"
+	}
+	return text, true, s.TX
+}
+
+func running(url string) bool {
+	c := http.Client{Timeout: 2 * time.Second}
+	r, err := c.Get(url + "state?after=999999999")
+	if err != nil {
+		return false
+	}
+	defer r.Body.Close()
+	var a struct{ Program string }
+	return json.NewDecoder(r.Body).Decode(&a) == nil && a.Program == "catbridge"
+}
+
+func main() {
+	if err := run(); err != nil {
+		tell(err)
+		os.Exit(1)
+	}
+}

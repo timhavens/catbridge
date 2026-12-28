@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>CAT Bridge</title><link rel="icon" href="/icon.png"><meta name="viewport" content="width=device-width">
+<style>
+:root { color-scheme:dark; --bg:#0d1420; --card:#121c2b; --line:#24364c; --text:#e2eaf2; --dim:#8fa3b8; --blue:#58a6ff; --green:#5fd38a; --amber:#ffb454; --red:#ff6b5e; }
+* { box-sizing:border-box; } body { margin:0; padding:10px; background:var(--bg); color:var(--text); font:14px/1.4 system-ui,sans-serif; display:flex; flex-direction:column; gap:10px; height:100vh; }
+section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; } h2 { font-size:13px; margin:0 0 6px; color:var(--dim); font-weight:600; }
+.row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; } .grow { flex:1; } .dim { color:var(--dim); }
+#sim { color:var(--amber); font-weight:600; } #tx { background:#7a1f1a; color:#fff; border-radius:4px; padding:1px 8px; font-weight:700; } [hidden] { display:none !important; }
+#hz { font-size:32px; font-weight:300; font-variant-numeric:tabular-nums; } .ok { color:var(--green); } .bad { color:var(--red); }
+#radio.on { border-color:var(--red); }
+.meters { display:grid; grid-template-columns:60px 1fr 110px; gap:5px 10px; align-items:center; margin-top:6px; } .bar { height:9px; background:#0a111b; border-radius:5px; overflow:hidden; } .bar i { display:block; height:100%; width:0; background:var(--green); transition:width .15s; } .meters b { text-align:right; font-weight:500; font-variant-numeric:tabular-nums; }
+table { width:100%; border-collapse:collapse; } th { text-align:left; color:var(--dim); font-weight:500; font-size:12px; } td, th { padding:3px 8px 3px 0; white-space:nowrap; } td.last { font-family:ui-monospace,Consolas,monospace; font-size:12px; max-width:170px; overflow:hidden; text-overflow:ellipsis; }
+input[type=number] { width:84px; } label { color:var(--dim); } button, select, input[type=text], input[type=number] { background:#1a283b; color:var(--text); border:1px solid #35506e; border-radius:5px; padding:3px 10px; font:inherit; } button { cursor:pointer; } button[aria-pressed=true] { background:#1672c4; border-color:var(--blue); } :focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
+#talk { flex:1; min-height:140px; display:flex; flex-direction:column; } #log { flex:1; min-height:60px; overflow-y:auto; font:12px/1.5 ui-monospace,Consolas,monospace; background:#0a111b; border-radius:5px; padding:6px 8px; } #log div { white-space:pre-wrap; overflow-wrap:anywhere; } #talk.shut { flex:none; min-height:0; } #talk.shut :is(#log, #ask, #own, #hold, #clear) { display:none; } #log .no { color:var(--red); }
+</style></head><body>
+<section id="radio"><div class="row"><b>FTDX-5000</b><span id="sim" hidden>Simulated</span><span id="port" class="dim"></span><span id="ok"></span><button type="button" id="again" hidden>Try again</button><button type="button" id="choose" aria-expanded="false">Settings</button><span class="grow"></span><span id="tx" hidden>ON THE AIR</span></div>
+<div class="row"><span id="hz">–</span><span id="mode"></span><span class="grow"></span><span id="b" class="dim"></span></div>
+<div class="meters"><span>S-meter</span><span class="bar"><i id="sb"></i></span><b id="sv"></b><span>Power</span><span class="bar"><i id="pb"></i></span><b id="pv"></b><span>SWR</span><span class="bar"><i id="wb"></i></span><b id="wv"></b><span>ALC</span><span class="bar"><i id="ab"></i></span><b id="av"></b></div></section>
+<section id="ports" hidden><h2>The radio</h2><form class="row" id="use"><select id="model" aria-label="Radio"></select><input type="text" id="com" size="8" autocomplete="off" spellcheck="false" placeholder="COM port" aria-label="CAT port" required pattern="\s*[Cc][Oo][Mm][1-9][0-9]{0,2}\s*" title="As Windows names it: COM and a number"><select id="baud" aria-label="Speed"><option>4800</option><option selected>9600</option><option>19200</option><option>38400</option></select><button>Use this port</button><span id="used" class="bad" role="status"></span></form>
+<div class="dim" style="margin-top:6px">Your radio, and the COM port and speed of its CAT control.</div>
+<h2 style="margin-top:14px">Where programs connect</h2><form class="row" id="tcp"><label>DXLab Commander <input type="number" name="commander" min="0" max="65535" required></label><label>Hamlib NET rigctl <input type="number" name="hamlib" min="0" max="65535" required></label><label>Yaesu CAT <input type="number" name="yaesu" min="0" max="65535" required></label><label>This window <input type="number" name="page" min="1024" max="65535" required></label><button>Save</button><button type="button" id="usual">Usual ones</button><span id="saved" role="status"></span></form>
+<div class="dim" style="margin-top:6px">The network ports your programs use to reach CAT Bridge. 0 turns one off.</div></section>
+<section><h2>Programs</h2><table id="programs"><thead><tr><th>Program</th><th>Speaks</th><th>Since</th><th>Asked</th><th>Changed</th><th>Refused</th><th>Last</th><th></th></tr></thead><tbody></tbody></table><div class="dim" id="none"></div></section>
+<section id="simbox" hidden><h2>The simulated radio</h2><div class="row"><label>Signal <input type="range" id="simS" min="0" max="255"></label><button type="button" id="simDown">Dial −1 kHz</button><button type="button" id="simUp">Dial +1 kHz</button><button type="button" id="simTX">Transmit</button><button type="button" id="simOff">Switch off</button></div></section>
+<section id="talk"><div class="row"><h2 class="grow">Traffic</h2><button type="button" id="own" title="What CAT Bridge itself asks the radio, for the meters above">Its own</button><button type="button" id="hold">Hold</button><button type="button" id="clear">Clear</button><button type="button" id="hide" aria-expanded="true" aria-controls="log">Hide</button></div><div id="log"></div>
+<form class="row" id="ask" style="margin-top:8px"><input type="text" id="text" class="grow" autocomplete="off" spellcheck="false" placeholder="Ask the radio, such as FA; or SM0;" aria-label="Command for the radio"><button>Send</button><span id="got" class="dim" role="status"></span></form></section>
+<script>
+const $ = id => document.getElementById(id), say = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
+const TCP = ["commander", "hamlib", "yaesu", "page"], USUAL = {commander: 52002, hamlib: 4532, yaesu: 14510, page: 8098}, fill = p => TCP.forEach(n => $("tcp").elements[n].value = p[n]);
+let filled = false, choosing = false, chose = "", first = true, after = 0, own = false, shut = false, hold = false, busy = false, now = null;
+const mhz = hz => hz ? (hz / 1e6).toFixed(6).replace(/(\d{3})(\d{3})$/, "$1 $2") : "–";
+const units = db => db > 0 ? "S9 +" + Math.round(db) : "S" + Math.max(0, Math.min(9, 9 + Math.floor(db / 6 + .01)));
+async function post(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  if (!r.ok) throw new Error((await r.text()).trim());
+  return r.json();
+}
+function programs(list) {
+  const body = $("programs").tBodies[0], there = new Map([...body.rows].map(r => [+r.dataset.id, r]));
+  for (const p of list) {
+    let r = there.get(p.id); there.delete(p.id);
+    if (!r) {
+      r = body.insertRow(); r.dataset.id = p.id; for (let i = 0; i < 8; i++) r.insertCell(); r.cells[6].className = "last";
+      const b = document.createElement("button"); b.type = "button"; b.textContent = "Look only"; b.title = "It may read the radio, and not change it"; r.cells[7].append(b);
+      b.onclick = () => post("/look", {name: p.name, only: b.getAttribute("aria-pressed") !== "true"}).then(tick);
+    }
+    [p.name, p.kind, p.since, p.asked, p.set, p.refused, p.last].forEach((v, i) => { if (r.cells[i].textContent !== String(v)) r.cells[i].textContent = v; });
+    r.cells[5].className = p.refused ? "bad" : ""; r.cells[7].firstChild.setAttribute("aria-pressed", String(p.look));
+  }
+  for (const r of there.values()) r.remove();
+  $("programs").hidden = !list.length;
+}
+function show(s) {
+  if (now && now.began !== s.began) { location.reload(); return; } // CAT Bridge was started afresh, and may be a newer one
+  now = s; const r = s.radio, title = s.sim ? "CAT Bridge, simulated" : "CAT Bridge"; if (document.title !== title) document.title = title;
+  say("ok", r.ok ? `Connected, ${r.rate.toFixed(0)} answers a second` : r.say || "Connecting…"); $("ok").className = r.ok ? "ok" : "bad";
+  say("port", s.port ? `${s.port}, ${s.baud} baud` : ""); $("again").hidden = !r.stopped || !s.port; $("choose").hidden = !!s.sim;
+  $("ports").hidden = !!s.sim || !(choosing || !s.port || r.stopped); $("choose").setAttribute("aria-expanded", String(!$("ports").hidden)); if (r.ok && chose === s.port) { choosing = false; chose = ""; }
+  if (first && s.port) { $("com").value = s.port; $("baud").value = s.baud; } first = false; $("sim").hidden = $("simbox").hidden = !s.sim; $("tx").hidden = !r.tx; $("radio").classList.toggle("on", r.tx); $("radio").style.opacity = r.ok ? "" : .6;
+  say("hz", mhz(r.hz)); say("mode", r.mode); say("b", (r.split ? "Split, sends on " : "VFO B ") + mhz(r.hz_b) + " " + r.mode_b + (r.antenna[0] ? ` · ANT ${r.antenna[0]}` : ""));
+  const bar = (id, part, text) => { $(id + "b").style.width = Math.max(0, Math.min(100, part * 100)) + "%"; say(id + "v", text); };
+  bar("s", r.tx || !r.ok ? 0 : r.s / 255, r.tx || !r.ok ? "–" : units(r.db)); bar("p", r.power / 255, r.tx ? `about ${Math.round(r.watts)} W` : "–"); bar("w", r.ratio ? (r.ratio - 1) / 4 : 0, r.ratio ? "about " + r.ratio.toFixed(1) : r.tx ? "no reading" : "–"); bar("a", r.alc / 255, r.tx ? String(r.alc) : "–");
+  $("wb").style.background = r.ratio > 2.5 ? "var(--red)" : "";
+  $("none").classList.toggle("bad", s.ways.some(w => w.say)); $("none").classList.toggle("dim", !s.ways.some(w => w.say));
+  if (!filled) { $("model").replaceChildren(...s.radios.map(r => new Option(r.name, r.id))); fill(s.ports); filled = true; } if (s.later && !$("saved").textContent) say("saved", "Counts from the next start");
+  programs(s.programs); say("none", (s.programs.length ? "" : "None connected. ") + s.ways.map(w => `${w.name}: ${w.addr}${w.say ? ", " + w.say : ""}`).join(" · "));
+  if (s.sim) { if (document.activeElement !== $("simS")) $("simS").value = s.sim.S; $("simTX").setAttribute("aria-pressed", String(s.sim.On)); $("simOff").setAttribute("aria-pressed", String(s.sim.Silent)); }
+  const log = $("log"), low = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
+  for (const t of s.traffic) {
+    const d = document.createElement("div"); d.textContent = `${t.at}  ${t.who}  ${t.out}${t.in ? "  →  " + t.in : ""}${t.refused ? "  refused" : ""}`; if (t.refused) d.className = "no"; log.append(d); after = t.n;
+  }
+  while (log.childElementCount > 1000) log.firstChild.remove();
+  if (low && s.traffic.length) log.scrollTop = log.scrollHeight;
+}
+async function tick() {
+  if (busy) return; busy = true;
+  try { const mine = own, s = await (await fetch(`/state?after=${hold || shut ? 1e12 : after}&own=${own ? 1 : 0}`)).json(); if (mine === own) show(s); }
+  catch { say("ok", "CAT Bridge has stopped"); $("ok").className = "bad"; }
+  finally { busy = false; }
+}
+const hide = on => { shut = on; $("talk").classList.toggle("shut", on); $("hide").textContent = on ? "Show" : "Hide"; $("hide").setAttribute("aria-expanded", String(!on)); };
+$("hide").onclick = () => {
+  hide(!shut); try { localStorage.shut = shut ? 1 : ""; } catch {}
+  const edge = outerHeight - innerHeight; resizeTo(outerWidth, shut ? Math.ceil($("talk").getBoundingClientRect().bottom) + 10 + edge : Math.max(outerHeight, 860)); tick();
+};
+try { hide(!!localStorage.shut); } catch {}
+$("hold").onclick = () => { hold = !hold; $("hold").setAttribute("aria-pressed", String(hold)); };
+$("clear").onclick = () => $("log").replaceChildren();
+$("own").onclick = () => { own = !own; after = 0; $("log").replaceChildren(); $("own").setAttribute("aria-pressed", String(own)); tick(); };
+$("ask").onsubmit = async e => { e.preventDefault(); try { say("got", await post("/send", {text: $("text").value}) || "Done"); } catch (err) { say("got", err.message); } tick(); };
+$("choose").onclick = () => { choosing = !choosing; tick(); };
+$("use").onsubmit = async e => { e.preventDefault(); const port = $("com").value.trim().toUpperCase(); try { await post("/port", {radio: $("model").value, port, baud: +$("baud").value}); chose = port; choosing = true; say("used", ""); } catch (err) { say("used", err.message); } tick(); };
+$("usual").onclick = () => fill(USUAL);
+$("tcp").onsubmit = async e => { e.preventDefault(); $("saved").className = "bad"; try { await post("/ports", Object.fromEntries(TCP.map(n => [n, +$("tcp").elements[n].value]))); $("saved").className = "ok"; say("saved", "Saved. It counts from the next start"); } catch (err) { say("saved", err.message); } tick(); };
+$("again").onclick = () => post("/again", {}).then(tick, tick);
+const sim = q => post("/sim", q).then(tick);
+$("simS").oninput = e => sim({S: +e.target.value}); $("simDown").onclick = () => sim({Turn: -1000}); $("simUp").onclick = () => sim({Turn: 1000});
+$("simTX").onclick = () => sim({TX: !now.sim.On}); $("simOff").onclick = () => sim({Silent: !now.sim.Silent});
+setInterval(tick, 200); tick();
+</script></body></html>

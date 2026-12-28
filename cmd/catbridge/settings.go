@@ -1,0 +1,161 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+
+	"catbridge/internal/serial"
+)
+
+// radio is one that this program can drive.
+type radio struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+var radios = []radio{{"ftdx5000", "Yaesu FTDX-5000"}}
+
+func knows(id string) error {
+	if slices.ContainsFunc(radios, func(r radio) bool { return r.ID == id }) {
+		return nil
+	}
+	return fmt.Errorf("%q isn't a radio that this version knows", id)
+}
+
+// settings are kept beside the program. A port gets in only once an FTDX-5000 answered on it.
+type settings struct {
+	Radio string   `json:"radio"`
+	Port  string   `json:"port,omitempty"`
+	Baud  int      `json:"baud,omitempty"`
+	Look  []string `json:"look_only,omitempty"` // programs that may look only
+	Ports ports    `json:"ports"`
+}
+
+func settingsFile() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return "catbridge.json"
+	}
+	return filepath.Join(filepath.Dir(exe), "catbridge.json")
+}
+
+func loadSettings(file string) (settings, error) {
+	s := settings{Radio: radios[0].ID, Ports: usual}
+	b, err := os.ReadFile(file)
+	if errors.Is(err, os.ErrNotExist) {
+		return s, nil
+	}
+	if err == nil {
+		err = json.Unmarshal(b, &s)
+	}
+	if err == nil && s.Port != "" {
+		err = serial.Check(s.Port, s.Baud)
+	}
+	if err == nil {
+		err = errors.Join(knows(s.Radio), s.Ports.check())
+	}
+	if err != nil { // as it can't be told what port was meant, none is opened
+		return settings{}, fmt.Errorf("the settings in %s can't be used: %w", file, err)
+	}
+	return s, nil
+}
+
+// link is the radio's port, and what of it is kept.
+type link struct {
+	b    *bridge
+	file string                                                  // "": nothing is kept
+	line func(port string, baud int) (io.ReadWriteCloser, error) // opens one
+
+	mu    sync.Mutex
+	kept  settings
+	began ports // kept as it was at the start
+	radio string
+	port  string
+	baud  int
+	asked bool // it was named in the window, so it is kept once the radio answers on it
+}
+
+func (l *link) at() (string, int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.port, l.baud
+}
+
+func (l *link) open() (io.ReadWriteCloser, error) {
+	port, baud := l.at()
+	if port == "" {
+		return nil, errors.New("no port is chosen yet")
+	}
+	return l.line(port, baud)
+}
+
+// use goes over to a port that was named in the window.
+func (l *link) use(radio, port string, baud int) error {
+	if err := errors.Join(knows(radio), serial.Check(port, baud)); err != nil {
+		return err
+	}
+	l.b.reopen(func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		l.radio, l.port, l.baud, l.asked = radio, port, baud, true
+	})
+	return nil
+}
+
+// found is told that the radio answers.
+func (l *link) found() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.asked {
+		l.asked = false
+		l.kept.Radio, l.kept.Port, l.kept.Baud = l.radio, l.port, l.baud
+		l.save()
+	}
+}
+
+func (l *link) look(names []string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.kept.Look = names
+	l.save()
+}
+
+func (l *link) ports() ports {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.kept.Ports
+}
+
+// keepPorts is for the next start.
+func (l *link) keepPorts(p ports) error {
+	if err := p.check(); err != nil {
+		return err
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.kept.Ports = p
+	l.save()
+	return nil
+}
+
+// save is with l.mu held.
+func (l *link) save() {
+	if l.file == "" {
+		return
+	}
+	b, err := json.MarshalIndent(l.kept, "", "  ")
+	if err == nil {
+		if err = os.WriteFile(l.file+".tmp", b, 0o644); err == nil {
+			err = os.Rename(l.file+".tmp", l.file)
+		}
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "The settings couldn't be kept:", err)
+	}
+}
