@@ -7,34 +7,34 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
+	"strconv"
+	"strings"
 	"sync"
 
 	"catbridge/internal/serial"
 )
 
-// radio is one that this program can drive.
-type radio struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
+// The FTDX-5000 has a driver of its own. All others are Hamlib's, as "hamlib:" and its number for them.
+const (
+	ownRadio = "ftdx5000"
+	byHamlib = "hamlib:"
+)
 
-var radios = []radio{{"ftdx5000", "Yaesu FTDX-5000"}}
-
-func knows(id string) error {
-	if slices.ContainsFunc(radios, func(r radio) bool { return r.ID == id }) {
+func knows(radio string) error {
+	if n, err := strconv.Atoi(strings.TrimPrefix(radio, byHamlib)); radio == ownRadio || strings.HasPrefix(radio, byHamlib) && err == nil && n >= 1000 {
 		return nil
 	}
-	return fmt.Errorf("%q isn't a radio that this version knows", id)
+	return fmt.Errorf("%q isn't a radio that this version knows", radio)
 }
 
-// settings are kept beside the program. A port gets in only once an FTDX-5000 answered on it.
+// settings are kept beside the program. A port gets in only once the radio answered on it.
 type settings struct {
-	Radio string   `json:"radio"`
-	Port  string   `json:"port,omitempty"`
-	Baud  int      `json:"baud,omitempty"`
-	Look  []string `json:"look_only,omitempty"` // programs that may look only
-	Ports ports    `json:"ports"`
+	Radio  string   `json:"radio"`
+	Port   string   `json:"port,omitempty"`
+	Baud   int      `json:"baud,omitempty"`
+	Look   []string `json:"look_only,omitempty"` // programs that may look only
+	Ports  ports    `json:"ports"`
+	Hamlib string   `json:"hamlib,omitempty"` // where its rigctl is; "": it is looked for
 }
 
 func settingsFile() string {
@@ -46,7 +46,7 @@ func settingsFile() string {
 }
 
 func loadSettings(file string) (settings, error) {
-	s := settings{Radio: radios[0].ID, Ports: usual}
+	s := settings{Radio: ownRadio, Ports: usual}
 	b, err := os.ReadFile(file)
 	if errors.Is(err, os.ErrNotExist) {
 		return s, nil
@@ -69,8 +69,8 @@ func loadSettings(file string) (settings, error) {
 // link is the radio's port, and what of it is kept.
 type link struct {
 	b    *bridge
-	file string                                                  // "": nothing is kept
-	line func(port string, baud int) (io.ReadWriteCloser, error) // opens one
+	file string                                                         // "": nothing is kept
+	line func(radio, port string, baud int) (io.ReadWriteCloser, error) // opens one
 
 	mu    sync.Mutex
 	kept  settings
@@ -81,18 +81,18 @@ type link struct {
 	asked bool // it was named in the window, so it is kept once the radio answers on it
 }
 
-func (l *link) at() (string, int) {
+func (l *link) at() (radio, port string, baud int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.port, l.baud
+	return l.radio, l.port, l.baud
 }
 
 func (l *link) open() (io.ReadWriteCloser, error) {
-	port, baud := l.at()
+	radio, port, baud := l.at()
 	if port == "" {
 		return nil, errors.New("no port is chosen yet")
 	}
-	return l.line(port, baud)
+	return l.line(radio, port, baud)
 }
 
 // use goes over to a port that was named in the window.

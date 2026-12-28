@@ -5,8 +5,6 @@ import (
 	"io"
 	"strings"
 	"sync"
-
-	"catbridge/internal/ftdx5000"
 )
 
 // serveCAT is a program that speaks the radio's own language, as if it had the radio's port
@@ -84,7 +82,7 @@ func (b *bridge) serveCAT(conn io.ReadWriter, name string) {
 // pass is one command from a program, and what it gets back: "?;" for what is refused,
 // as from a radio that doesn't know it, and nothing from one that is silent.
 func (b *bridge) pass(p *program, c string) (a string, set, refused bool) {
-	asks, err := ftdx5000.Check(c)
+	asks, err := b.check(c)
 	if err != nil {
 		return "?;", !asks, true
 	}

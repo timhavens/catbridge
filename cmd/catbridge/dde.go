@@ -25,10 +25,14 @@ func ddeItems(s radioState) map[string]string {
 		split, transmit = "1", s.HzB
 	}
 	mode := dxlabModes[s.Mode]
+	name := s.Name[strings.IndexByte(s.Name, ' ')+1:]
+	if name == "" || name == "FTDX-5000" {
+		name = "FTDX5000" // as Commander has it
+	}
 	return map[string]string{
 		"freqdisplay": dxlabKHz(s.Hz), "altfreqdisplay": dxlabKHz(s.HzB),
 		"rcvfreq": dxlabKHz(s.Hz), "xmitfreq": dxlabKHz(transmit), "radiosplit": split,
-		"mode": mode, "radiomode": mode, "radioname": "FTDX5000", "radiomodel": "FTDX5000", "radiovfo": "A",
+		"mode": mode, "radiomode": mode, "radioname": name, "radiomodel": name, "radiovfo": "A",
 		"ddecommand": "", "syncicomflag": "0", "datamodecaption": "", "satmode": "", "satname": "",
 		"bandspreadfilter": "", "bandspreadfiltersql": "", "bandspreadenabled": "0", "spotlifetime": "0",
 	}

@@ -42,6 +42,20 @@ var dumpState = func() string {
 		"has_set_conf=0\nhas_get_conf=0\nhas_power2mW=0\nhas_mW2power=0\nhas_get_ant=0\nhas_set_ant=0\ntimeout=0\nrig_model=1032\ndone\n"
 }()
 
+// dumpState is that with another radio's range and meters.
+func (b *bridge) dumpState() string {
+	d := b.driver()
+	if d == nil {
+		return dumpState
+	}
+	bits := uint64(levelBits)
+	for _, l := range d.Lacks() {
+		bits &^= map[string]uint64{"s": 1 << 30, "power": 1<<32 | 1<<39, "swr": 1 << 28, "alc": 1 << 29}[l]
+	}
+	top := fmt.Sprintf(" %d.000000 ", highest)
+	return strings.NewReplacer("30000.000000 60000000.000000 ", "30000.000000"+top, "1800000.000000 54000000.000000 ", "100000.000000"+top, fmt.Sprintf("0x%x\n", uint64(levelBits)), fmt.Sprintf("0x%x\n", bits)).Replace(dumpState)
+}
+
 var rigLong = map[string]string{
 	"get_freq": "f", "set_freq": "F", "get_mode": "m", "set_mode": "M", "get_vfo": "v", "set_vfo": "V", "get_ptt": "t", "set_ptt": "T",
 	"get_split_vfo": "s", "set_split_vfo": "S", "get_split_freq": "i", "set_split_freq": "I", "get_split_mode": "x", "set_split_mode": "X",
@@ -159,7 +173,7 @@ func (b *bridge) rigctl(p *program, f []string) (a string, set, refused bool) {
 	}
 	setFreq := func(c string) (string, bool, bool) {
 		hz, err := strconv.ParseFloat(arg(1), 64)
-		if err != nil || !(hz >= 30000 && hz <= 60e6) {
+		if err != nil || !(hz >= 30000 && hz <= float64(b.top())) {
 			return rigInvalid, true, false
 		}
 		return change(fmt.Sprintf("%s%08.0f;", c, math.Round(hz)))
@@ -175,7 +189,9 @@ func (b *bridge) rigctl(p *program, f []string) (a string, set, refused bool) {
 	case "chk_vfo":
 		return "1\n", false, false
 	case "dump_state":
-		return dumpState, false, false
+		return b.dumpState(), false, false
+	case "get_lock_mode": // asked before each change of mode. A client that is refused it waits forever (Hamlib 5.0 git, 2026-12-28)
+		return "0\n" + rigDone, false, false
 	case "get_powerstat":
 		if b.state().OK {
 			return "1\n", false, false

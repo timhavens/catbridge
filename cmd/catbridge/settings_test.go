@@ -22,7 +22,7 @@ func TestPort(t *testing.T) {
 	var mu sync.Mutex
 	opened := map[string]int{}
 	times := func(port string) int { mu.Lock(); defer mu.Unlock(); return opened[port] }
-	l := &link{file: file, kept: settings{Radio: radios[0].ID, Ports: usual}, line: func(port string, baud int) (io.ReadWriteCloser, error) {
+	l := &link{file: file, kept: settings{Radio: ownRadio, Ports: usual}, radio: ownRadio, line: func(_, port string, baud int) (io.ReadWriteCloser, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		opened[port]++

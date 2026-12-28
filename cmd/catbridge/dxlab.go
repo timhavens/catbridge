@@ -73,8 +73,8 @@ func dxlabHz(s string) (int, error) {
 		return 'x'
 	}, whole)
 	khz, err := strconv.ParseFloat(digits+"."+part, 64)
-	if err != nil || !(khz >= 30 && khz <= 60000) {
-		return 0, fmt.Errorf("%q isn't a frequency for this radio", s)
+	if err != nil || !(khz >= 30 && khz <= highest/1000) {
+		return 0, fmt.Errorf("%q isn't a frequency", s)
 	}
 	return int(math.Round(khz * 1000)), nil
 }
@@ -82,8 +82,8 @@ func dxlabHz(s string) (int, error) {
 // dxlabKHz writes them as Commander does: 50,313.000.
 func dxlabKHz(hz int) string {
 	s := fmt.Sprintf("%d.%03d", hz/1000, hz%1000)
-	if i := strings.IndexByte(s, '.'); i > 3 {
-		s = s[:i-3] + "," + s[i-3:]
+	for i := strings.IndexByte(s, '.') - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
 	}
 	return s
 }
@@ -205,6 +205,9 @@ func (b *bridge) dxlab(p *program, command, params string) (a string, set, refus
 
 	case "cmdsetfreq", "cmdsetfreqmode", "cmdsettxfreq", "cmdqsxsplit":
 		hz, err := dxlabHz(with["xcvrfreq"])
+		if err == nil && hz > b.top() {
+			err = fmt.Errorf("%q isn't a frequency for this radio", with["xcvrfreq"])
+		}
 		if err != nil {
 			return wrong(err)
 		}
@@ -265,7 +268,7 @@ func (b *bridge) dxlab(p *program, command, params string) (a string, set, refus
 		cs := strings.SplitAfter(strings.TrimSuffix(text, ";"), ";")
 		cs[len(cs)-1] += ";"
 		for _, c := range cs { // all or none
-			if asks, err := ftdx5000.Check(c); err != nil || asks {
+			if asks, err := b.check(c); err != nil || asks {
 				return wrong(errors.Join(err, ftdx5000.ErrRefused))
 			}
 		}

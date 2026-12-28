@@ -20,11 +20,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"catbridge/internal/ftdx5000"
+	"catbridge/internal/hamlib"
 	"catbridge/internal/serial"
 )
 
@@ -65,11 +67,13 @@ func listen(addr string, serve func(io.ReadWriter, string)) (net.Listener, error
 }
 
 type server struct {
-	b     *bridge
-	sim   *ftdx5000.Sim // nil: a real radio
-	link  *link         // nil: a simulated one
-	ports ports         // in use now
-	ways  []way
+	b        *bridge
+	sim      *ftdx5000.Sim // nil: a real radio
+	link     *link         // nil: a simulated one
+	ports    ports         // in use now
+	ways     []way
+	rigctl   string // Hamlib's; "": it is looked for
+	rts, dtr bool
 }
 
 func (s *server) handler() http.Handler {
@@ -79,6 +83,7 @@ func (s *server) handler() http.Handler {
 		http.ServeFileFS(w, r, page, "web/index.html")
 	})
 	mux.HandleFunc("GET /state", s.state)
+	mux.HandleFunc("GET /radios", s.radios)
 	post := func(path string, do func(*http.Request) (any, error)) {
 		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
 			r.Body = http.MaxBytesReader(w, r.Body, 4096)
@@ -114,7 +119,7 @@ func (s *server) handler() http.Handler {
 			return nil, err
 		}
 		c := strings.ToUpper(strings.TrimSuffix(strings.TrimSpace(q.Text), ";")) + ";"
-		if _, err := ftdx5000.Check(c); err != nil {
+		if _, err := s.b.check(c); err != nil {
 			s.b.note(you, c, "", false, true)
 			return nil, err
 		}
@@ -204,6 +209,51 @@ func (s *server) handler() http.Handler {
 	})
 }
 
+// radios are those to choose from, besides the FTDX-5000.
+func (s *server) radios(w http.ResponseWriter, r *http.Request) {
+	out := struct {
+		Hamlib string         `json:"hamlib,omitempty"` // its version, and where it is
+		Say    string         `json:"say,omitempty"`
+		List   []hamlib.Model `json:"list"`
+	}{List: []hamlib.Model{}}
+	exe, err := s.hamlib()
+	if err == nil {
+		var all []hamlib.Model
+		if all, err = hamlib.List(exe); err == nil {
+			out.List, out.Hamlib = all, hamlib.Version(exe)+", "+exe
+		}
+	}
+	if err != nil {
+		out.Say = err.Error()
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(out)
+}
+
+func (s *server) hamlib() (string, error) {
+	if s.rigctl != "" {
+		return s.rigctl, nil
+	}
+	return hamlib.Find()
+}
+
+// line opens the way to a radio. Nothing is opened but the port that was named.
+func (s *server) line(radio, port string, baud int) (io.ReadWriteCloser, error) {
+	if radio == ownRadio {
+		return serial.Open(port, baud, s.rts)
+	}
+	id, _ := strconv.Atoi(strings.TrimPrefix(radio, byHamlib))
+	exe, err := s.hamlib()
+	if err != nil {
+		return nil, err
+	}
+	l, err := hamlib.Open(hamlib.Options{Exe: exe, ID: id, Port: port, Baud: baud, RTS: s.rts, DTR: s.dtr})
+	if err != nil {
+		return nil, err // not l, which would be there though it is nil
+	}
+	return l, nil
+}
+
 // state is all that the window shows: ?after= has the last traffic it has, ?own=1 is with
 // the bridge's own questions.
 // began tells one run from the next, for a window that stayed open.
@@ -219,16 +269,17 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		Programs []program          `json:"programs"`
 		Traffic  []traffic          `json:"traffic"`
 		Began    int64              `json:"began"`
+		Choice   string             `json:"choice,omitempty"` // the radio in the settings
+		Fixed    bool               `json:"fixed"`            // a simulated one, so there is nothing to choose
 		Port     string             `json:"port,omitempty"`
 		Baud     int                `json:"baud,omitempty"`
-		Radios   []radio            `json:"radios"`
 		Ways     []way              `json:"ways"`
 		Ports    ports              `json:"ports"` // at the next start
 		Later    bool               `json:"later"` // those aren't the ones in use now
 		Sim      *ftdx5000.SimState `json:"sim,omitempty"`
-	}{Program: "catbridge", Began: began, Radios: radios, Ways: s.ways, Ports: s.ports, Programs: []program{}, Traffic: []traffic{}}
+	}{Program: "catbridge", Began: began, Ways: s.ways, Ports: s.ports, Programs: []program{}, Traffic: []traffic{}}
 	if s.link != nil {
-		out.Port, out.Baud = s.link.at()
+		out.Choice, out.Port, out.Baud = s.link.at()
 		out.Ports = s.link.ports()
 		out.Later = out.Ports != s.link.began
 	}
@@ -247,6 +298,7 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	b.mu.Unlock()
+	out.Fixed = s.link == nil
 	if s.sim != nil {
 		at := s.sim.State()
 		out.Sim = &at
@@ -257,9 +309,12 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 
 func run() error {
 	sim := flag.Bool("sim", false, "a simulated FTDX-5000, and no COM port")
+	dummy := flag.Bool("dummy", false, "Hamlib's own simulated radio, and no COM port")
 	port := flag.String("port", "", "the radio's CAT port, COM and its number, for this time. Without it, the one that was chosen in the window. Only once it is known for sure, as opening a wrong port can disturb what is on it. Never the one for PTT")
-	baud := flag.Int("baud", 9600, "the speed of -port, as in the radio's menu 032: 4800, 9600, 19200 or 38400")
-	rts := flag.Bool("rts", false, "switch RTS on, which the radio waits for with menu 034 on. Not on a port that does PTT: it would transmit")
+	baud := flag.Int("baud", 9600, "the speed of -port, as set in the radio")
+	rts := flag.Bool("rts", false, "switch RTS on, which some radios wait for: an FTDX-5000 with menu 034 on, many Kenwoods. Not on a port that does PTT: it would transmit")
+	dtr := flag.Bool("dtr", false, "switch DTR on, which some CAT cables take their power from; not for the FTDX-5000. Not on a port that does PTT")
+	rigctl := flag.String("rigctl", "", "Hamlib's rigctl.exe, for this time. Without it, the one in the settings, or else it is looked for")
 	at := map[*int]*int{} // the flags, and what they change
 	p := ports{}
 	for _, v := range []struct {
@@ -274,23 +329,23 @@ func run() error {
 	icon := flag.String("icon", "", "only write the program's icon to this file")
 	flag.Parse()
 	title := "CAT Bridge" // the page's, by which its window is found
-	if *sim {
+	if *sim || *dummy {
 		title += ", simulated"
 	}
 	if *icon != "" {
 		return os.WriteFile(*icon, iconFile(), 0o644)
 	}
-	if *sim && *port != "" {
-		return errors.New("want either -sim, a simulated radio, or -port with the real one's. No port was opened")
+	if *sim && *dummy || (*sim || *dummy) && *port != "" {
+		return errors.New("want one of -sim and -dummy, simulated radios, or -port with the real one's. No port was opened")
 	}
 	if *port != "" {
 		if err := serial.Check(*port, *baud); err != nil {
 			return err
 		}
 	}
-	kept := settings{Radio: radios[0].ID, Ports: usual}
+	kept := settings{Radio: ownRadio, Ports: usual}
 	kept.Ports.Commander = 0 // a simulated radio takes it only when it is told to
-	if !*sim {
+	if !*sim && !*dummy {
 		var err error
 		if kept, err = loadSettings(*file); err != nil {
 			return err
@@ -318,14 +373,20 @@ func run() error {
 			return err
 		}
 	}
-	s := &server{ports: p}
+	s := &server{ways: []way{}, ports: p, rigctl: kept.Hamlib, rts: *rts, dtr: *dtr}
+	if *rigctl != "" {
+		s.rigctl = *rigctl
+	}
 	var b *bridge
 	what := "a simulated FTDX-5000"
 	if *sim {
 		s.sim = ftdx5000.NewSim(9600)
 		b = newBridge(s.sim.Open)
+	} else if *dummy {
+		what = "Hamlib's simulated radio"
+		b = newBridge(func() (io.ReadWriteCloser, error) { return s.line(byHamlib+strconv.Itoa(hamlib.Dummy), "", 0) })
 	} else {
-		s.link = &link{file: *file, line: func(p string, n int) (io.ReadWriteCloser, error) { return serial.Open(p, n, *rts) }, kept: kept, began: kept.Ports, port: kept.Port, baud: kept.Baud}
+		s.link = &link{file: *file, line: s.line, radio: kept.Radio, kept: kept, began: kept.Ports, port: kept.Port, baud: kept.Baud}
 		if *port != "" {
 			s.link.port, s.link.baud = *port, *baud
 		}
@@ -334,7 +395,7 @@ func run() error {
 		for _, name := range kept.Look {
 			b.look(name, true)
 		}
-		if what = "an FTDX-5000 on " + s.link.port; s.link.port == "" {
+		if what = "the radio on " + s.link.port; s.link.port == "" {
 			what = "no port chosen yet"
 		}
 	}
@@ -380,7 +441,7 @@ func run() error {
 		}
 	}()
 	defer close(ddeQuit)
-	if p.Commander != 0 && !*sim { // a simulated radio's frequency has no place in a log
+	if p.Commander != 0 && !*sim && !*dummy { // a simulated radio's frequency has no place in a log
 		var err error
 		if ddeGone, err = serveDDE(&dde{b: b, service: ddeName, topics: []string{"DDEServer", "CIV_CommanderUI"}, programs: ddePrograms}, ddeQuit); err != nil {
 			fmt.Fprintln(os.Stderr, "Commander's DDE link:", err)

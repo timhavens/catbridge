@@ -14,6 +14,7 @@ State of 2026-12-28.
 
 **Hamlib NET rigctl:** frequency, mode, split, S-meter, and power, SWR and ALC while transmitting.
 - The description a program gets as it connects has no `ptt_type`. With one, Hamlib's network client takes it in place of the program's own PTT setting, and JTDX's RTS keying stopped.
+- `get_lock_mode` is answered as Hamlib's own server does. Refused, a client that sets a mode waited forever: JTDX or WSJT-X with **Mode** on USB or Data/Pkt would have (found 2026-12-28).
 - S-units, watts and SWR go by Hamlib's scales for this radio, so the window says "about".
 - An SWR of 0 from the radio means that it has no reading. It is given as none.
 
@@ -43,11 +44,18 @@ State of 2026-12-28.
 - On the radio: choosing an antenna, a change of band.
 - What DXKeeper puts in a QSO. Whether Commander itself writes `RcvFreq` and `XmitFreq` with the thousands' comma, as it does its display, isn't known; it is taken to be so.
 
-## Next: other radios
+## Other radios, by Hamlib
 
-Hamlib for the radio's side, so that a radio it knows can be used, with the model as a setting. To be settled:
-- **Never transmitting:** a closed list of Hamlib's requests, without PTT, Morse, voice memories, the tuner and raw commands.
-- **The right radio:** Hamlib trusts the model it is given, and what it sends as it opens a port differs by radio.
-- **RTS and DTR:** Hamlib sets them by its own defaults, unless told otherwise.
-- The FTDX-5000 keeps its own driver, as Hamlib has no way for its own CAT over TCP or its choice of antennas.
-- Hamlib's license, if it is given to others with this.
+Built on 2026-12-28 (`internal/hamlib`), and tried with Hamlib's own simulated radio only, no real one.
+- The driver has any radio answer as an FTDX-5000 does, so that the rest of the program needs one language only. From 100 MHz up frequencies have more than its 8 digits.
+- It runs Hamlib's `rigctl` and talks to it over a pipe. `rigctld` would open a network port, by which any program on the PC could transmit.
+- **Never transmitting:** what Hamlib is asked is a closed list too (`requests` in `line.go`): frequency, mode, split and four meters. It has no PTT, tuner, Morse, voice memories, power switch or raw commands. A test keeps every other request out.
+- **The right radio:** Hamlib trusts the model it is given. It is taken for right once it gives a frequency; until then it is asked once and left alone. What Hamlib itself sends as it opens a port differs by radio, and on a wrong model or port that isn't checked.
+- RTS and DTR are told to stay off, and handshake with them. Whether they rise for a moment as Hamlib opens the port isn't checked. `-rts` and `-dtr` switch them on.
+- **Split:** where it sends is given to Hamlib right after split goes on, not before, as it can take it for the dial until then. If that fails, split is switched off again.
+- Some radios have to switch to their other VFO and back to tell where they would send. Those are never asked: it is known only once a program has set it.
+- A radio that doesn't tell when it transmits (`Can get PTT` in Hamlib) gives programs no answer to that, rather than "no", and the window says so.
+- Watts, SWR and S-meter are as Hamlib gives them. Antennas aren't read or chosen.
+- Hamlib isn't given along with this. Its license is LGPL for the library and GPL for `rigctl`.
+
+To be tried first with a real one: any that is at hand, with its COM port confirmed.

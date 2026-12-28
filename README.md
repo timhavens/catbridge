@@ -4,7 +4,7 @@ Shares one transceiver between several programs on Windows. It holds the radio's
 
 It takes the place of DXLab Commander and of virtual COM port software for programs that can connect over the network or by Commander's DDE link.
 
-The only radio it knows so far is the **Yaesu FTDX-5000**.
+It has its own driver for the **Yaesu FTDX-5000**, which is the only radio it has been used with. About 300 others, by Icom, Kenwood, Yaesu, Elecraft and more, are reached through [Hamlib](https://hamlib.github.io). **None of those has been tried yet**, only Hamlib's own simulated radio.
 
 **It never transmits.** What may be sent to the radio is a closed list, without PTT, the tuner or the keyers. Each program keys the radio in its own way, as before.
 
@@ -22,9 +22,11 @@ go build -ldflags "-H=windowsgui -s -w" -o bin/catbridge.exe ./cmd/catbridge
 
 The port is kept for the next start once the radio has answered on it. No COM port is guessed or tried.
 
+The other radios need Hamlib on the PC. CAT Bridge looks for `rigctl.exe` in a folder `hamlib` beside it, on the path, and in `hamlib*`, `WSJT*` and `JTDX*` folders under Program Files and the system drive, as WSJT-X and JTDX come with it. `"hamlib"` in `catbridge.json` names another. Some radios, many Kenwoods among them, wait for RTS: start CAT Bridge with `-rts` for those, but never on a port that keys the radio by RTS.
+
 The icon by the clock is green while the radio answers, gray without it, and red on the air. A click opens the window; a right click has **Quit**. Closing the window stops nothing.
 
-To see it without a radio: `go run ./cmd/catbridge -sim`
+To see it without a radio: `go run ./cmd/catbridge -sim`, or `-dummy` for Hamlib's simulated one
 
 ## Setting up programs
 
