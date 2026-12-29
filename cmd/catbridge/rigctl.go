@@ -35,7 +35,7 @@ var dumpState = func() string {
 		"30000.000000 60000000.000000 " + modes + " -1 -1 0x3 0x1f\n0 0 0 0 0 0 0\n" +
 		"1800000.000000 54000000.000000 " + tx + " 5000 200000 0x3 0xf\n0 0 0 0 0 0 0\n" +
 		modes + " 10\n0 0\n" +
-		"0xc 2400\n0xd92 2400\n0x20000001 9000\n0x201020 16000\n0 0\n" +
+		"0xc0c 4000\n0x192 2400\n0x20000001 9000\n0x201020 16000\n0 0\n" +
 		"9999\n9999\n0\n0\n0\n0\n0x0\n0x0\n" +
 		fmt.Sprintf("0x%x\n0x0\n0x0\n0x0\n", uint64(levelBits)) +
 		"vfo_ops=0x0\ntargetable_vfo=0x3\nhas_set_vfo=1\nhas_get_vfo=1\nhas_set_freq=1\nhas_get_freq=1\n" +
@@ -102,7 +102,9 @@ func rigFailed(err error) string {
 	return rigIO
 }
 
-// width is what Hamlib is told of the filter: the usual one, as the radio's own isn't read.
+// width is what Hamlib is told of the filter, as the radio's own is not read. For a sideband
+// it is as wide as any: JTDX can keep to it, and with 2400 it decoded next to nothing above
+// that, where a wide receiver beside the radio had signals (2026-12-29).
 func width(mode string) int {
 	switch mode {
 	case "CW", "CWR", "RTTY", "RTTYR":
@@ -112,7 +114,7 @@ func width(mode string) int {
 	case "FM", "PKTFM", "FMN":
 		return 16000
 	}
-	return 2400
+	return 4000
 }
 
 func (b *bridge) rigctl(p *program, f []string) (a string, set, refused bool) {

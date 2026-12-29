@@ -25,7 +25,7 @@ func TestOtherRadio(t *testing.T) {
 		lines int
 		want  string
 	}{
-		{"F VFOA 432100000.000000", 1, rigDone}, {"f VFOA", 1, "432100000\n"}, {"M VFOA USB 0", 1, rigDone}, {"m VFOA", 2, "USB\n2400\n"}, {"t", 1, "0\n"},
+		{"F VFOA 432100000.000000", 1, rigDone}, {"f VFOA", 1, "432100000\n"}, {"M VFOA USB 0", 1, rigDone}, {"m VFOA", 2, "USB\n4000\n"}, {"t", 1, "0\n"},
 		{"I VFOA 432200000", 1, rigDone}, {"S VFOA 1 VFOB", 1, rigDone}, {"s", 2, "1\nVFOB\n"}, {"i", 1, "432200000\n"}, {"f", 1, "432100000\n"},
 		{"T 1", 1, rigNone}, {`\send_morse CQ`, 1, rigNone}, {"F 20000000000", 1, rigInvalid}, {"l SWR", 1, "0.000000\n"},
 	} {
