@@ -1,5 +1,9 @@
 Shares one transceiver between JTDX, WSJT-X, DXKeeper, SpotCollector and others. It never transmits.
 
+**New in this version**
+- JTDX can keep its decoding to the filter width that CAT Bridge tells it. That was always 2400 Hz for USB, LSB and data, so JTDX could miss the signals above it. Now you can type your own width in **Settings**, or let an SDR that tells its filter, such as DeepDX, set it. If you do neither, it is still 2400 Hz.
+- The window shows the width that programs are told, and where it comes from.
+
 **Which file?**
 
 | Your computer | File |

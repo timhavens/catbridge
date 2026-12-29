@@ -99,6 +99,7 @@ a { color:#0b4f8a; }
 <tr><td>JTDX says "Rig Control Error"</td><td>This happens when CAT Bridge was closed or restarted. Make sure that its icon is green, then press <b>Retry</b> in JTDX.</td></tr>
 <tr><td>A program tunes the radio but doesn't transmit</td><td>CAT Bridge has no part in transmitting. Check the PTT method and port in that program's settings.</td></tr>
 <tr><td>No S-meter in JTDX</td><td>Set its rig to <b>Hamlib NET rigctl</b>, not Commander, and tick <b>S meter</b>.</td></tr>
+<tr><td>JTDX misses signals at the high end</td><td>JTDX can keep its decoding to the filter width that CAT Bridge tells it, usually 2400 Hz. If your receiver's filter is wider, open <b>Settings</b>, type its width under <b>Filter width in Hz</b> and press <b>Save</b>. With an SDR that tells its own filter, as DeepDX does, tick <b>Use the SDR's values</b> instead. The window shows the width beside the mode.</td></tr>
 <tr><td>No SWR while transmitting</td><td>Not every radio always gives one. The FTDX-5000 gave none in our tests at about 30 to 40 watts. CAT Bridge then says "no reading" rather than make one up.</td></tr>
 <tr><td>The frequency doesn't follow in a program</td><td>Is the program in the list under <b>Programs</b>? If not, check its settings against section 3.</td></tr>
 </table>
