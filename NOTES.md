@@ -15,7 +15,8 @@ State of 2026-12-28.
 **Hamlib NET rigctl:** frequency, mode, split, S-meter, and power, SWR and ALC while transmitting.
 - The description a program gets as it connects has no `ptt_type`. With one, Hamlib's network client takes it in place of the program's own PTT setting, and JTDX's RTS keying stopped.
 - `get_lock_mode` is answered as Hamlib's own server does. Refused, a client that sets a mode waited forever: JTDX or WSJT-X with **Mode** on USB or Data/Pkt would have (found 2026-12-28).
-- The filter of a sideband is told as 4000 Hz, whatever the radio has. With 2400 JTDX, set to use the radio's bandwidth, decoded next to nothing above that; with 4000 it decodes up to 3075 Hz, as WSJT-X does on the same audio (2026-12-29).
+- **The receive filter** (`cmd/catbridge/width.go`): Hamlib's programs are told 2400 Hz for a sideband, unless another width is typed in the settings or an SDR tells its own. With 2400 JTDX, set to use the radio's bandwidth, decoded next to nothing above that; with 4000 it decodes up to 3075 Hz, as WSJT-X does on the same audio (2026-12-29).
+- An SDR tells it on Commander's port: `<command:16>CmdReceiverWidth<parameters:9><1:4>4000`, and gets `<CmdReceiverWidth:4>4000` back. It holds for 15 s, so it is to be sent again before that. Commander itself has no such message.
 - S-units, watts and SWR go by Hamlib's scales for this radio, so the window says "about".
 - An SWR of 0 from the radio means that it has no reading. It is given as none.
 

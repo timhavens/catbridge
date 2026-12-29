@@ -35,7 +35,7 @@ var dumpState = func() string {
 		"30000.000000 60000000.000000 " + modes + " -1 -1 0x3 0x1f\n0 0 0 0 0 0 0\n" +
 		"1800000.000000 54000000.000000 " + tx + " 5000 200000 0x3 0xf\n0 0 0 0 0 0 0\n" +
 		modes + " 10\n0 0\n" +
-		"0xc0c 4000\n0x192 2400\n0x20000001 9000\n0x201020 16000\n0 0\n" +
+		"0xc0c 2400\n0x192 2400\n0x20000001 9000\n0x201020 16000\n0 0\n" +
 		"9999\n9999\n0\n0\n0\n0\n0x0\n0x0\n" +
 		fmt.Sprintf("0x%x\n0x0\n0x0\n0x0\n", uint64(levelBits)) +
 		"vfo_ops=0x0\ntargetable_vfo=0x3\nhas_set_vfo=1\nhas_get_vfo=1\nhas_set_freq=1\nhas_get_freq=1\n" +
@@ -44,16 +44,18 @@ var dumpState = func() string {
 
 // dumpState is that with another radio's range and meters.
 func (b *bridge) dumpState() string {
+	hz, _ := b.width("USB")
+	state := strings.Replace(dumpState, "0xc0c 2400\n", fmt.Sprintf("0xc0c %d\n", hz), 1)
 	d := b.driver()
 	if d == nil {
-		return dumpState
+		return state
 	}
 	bits := uint64(levelBits)
 	for _, l := range d.Lacks() {
 		bits &^= map[string]uint64{"s": 1 << 30, "power": 1<<32 | 1<<39, "swr": 1 << 28, "alc": 1 << 29}[l]
 	}
 	top := fmt.Sprintf(" %d.000000 ", highest)
-	return strings.NewReplacer("30000.000000 60000000.000000 ", "30000.000000"+top, "1800000.000000 54000000.000000 ", "100000.000000"+top, fmt.Sprintf("0x%x\n", uint64(levelBits)), fmt.Sprintf("0x%x\n", bits)).Replace(dumpState)
+	return strings.NewReplacer("30000.000000 60000000.000000 ", "30000.000000"+top, "1800000.000000 54000000.000000 ", "100000.000000"+top, fmt.Sprintf("0x%x\n", uint64(levelBits)), fmt.Sprintf("0x%x\n", bits)).Replace(state)
 }
 
 var rigLong = map[string]string{
@@ -100,21 +102,6 @@ func rigFailed(err error) string {
 		return rigNone
 	}
 	return rigIO
-}
-
-// width is what Hamlib is told of the filter, as the radio's own is not read. For a sideband
-// it is as wide as any: JTDX can keep to it, and with 2400 it decoded next to nothing above
-// that, where a wide receiver beside the radio had signals (2026-12-29).
-func width(mode string) int {
-	switch mode {
-	case "CW", "CWR", "RTTY", "RTTYR":
-		return 500
-	case "AM":
-		return 9000
-	case "FM", "PKTFM", "FMN":
-		return 16000
-	}
-	return 4000
 }
 
 func (b *bridge) rigctl(p *program, f []string) (a string, set, refused bool) {
@@ -171,7 +158,8 @@ func (b *bridge) rigctl(p *program, f []string) (a string, set, refused bool) {
 		if err != nil {
 			return rigFailed(err), false, false
 		}
-		return fmt.Sprintf("%s\n%d\n", m, width(m)), false, false
+		hz, _ := b.width(m)
+		return fmt.Sprintf("%s\n%d\n", m, hz), false, false
 	}
 	setFreq := func(c string) (string, bool, bool) {
 		hz, err := strconv.ParseFloat(arg(1), 64)

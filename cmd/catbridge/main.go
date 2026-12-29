@@ -162,6 +162,23 @@ func (s *server) handler() http.Handler {
 		}
 		return true, s.link.keepPorts(q)
 	})
+	post("/filter", func(r *http.Request) (any, error) {
+		var q struct {
+			Hz  int  `json:"hz"`
+			Own bool `json:"ignore_sdr"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+			return nil, err
+		}
+		if err := checkWidth(q.Hz); err != nil {
+			return nil, err
+		}
+		s.b.typeWidth(q.Hz, q.Own)
+		if s.link != nil {
+			s.link.keepWidth(q.Hz, q.Own)
+		}
+		return true, nil
+	})
 	mux.HandleFunc("GET /icon.png", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/png")
 		w.Write(iconPNG(64, iconOn))
@@ -290,6 +307,8 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		Ways     []way              `json:"ways"`
 		Ports    ports              `json:"ports"` // at the next start
 		Later    bool               `json:"later"` // those aren't the ones in use now
+		Filter   int                `json:"filter"`
+		Own      bool               `json:"ignore_sdr"`
 		Sim      *ftdx5000.SimState `json:"sim,omitempty"`
 	}{Program: "catbridge", Version: version.short(), System: runtime.GOOS, Began: began, Ways: s.ways, Ports: s.ports, Programs: []program{}, Traffic: []traffic{}}
 	if s.link != nil {
@@ -299,12 +318,10 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 	}
 	b.mu.Lock()
 	out.Radio = b.at
-	if out.Radio.OK && out.Radio.Mode != "" {
-		out.Radio.Width = width(out.Radio.Mode)
-	}
 	for _, p := range b.programs {
 		out.Programs = append(out.Programs, *p)
 	}
+	out.Filter, out.Own = b.widths.typed, b.widths.own
 	from := b.traffic
 	if r.FormValue("own") == "1" {
 		from = b.own
@@ -315,6 +332,9 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	b.mu.Unlock()
+	if out.Radio.OK && out.Radio.Mode != "" {
+		out.Radio.Width, out.Radio.From = b.width(out.Radio.Mode)
+	}
 	out.Fixed = s.link == nil
 	if s.sim != nil {
 		at := s.sim.State()
@@ -410,6 +430,7 @@ func run() error {
 			s.link.port, s.link.baud = *port, *baud
 		}
 		b = newBridge(s.link.open)
+		b.typeWidth(kept.Filter, kept.Own)
 		b.found, s.link.b = s.link.found, b
 		for _, name := range kept.Look {
 			b.look(name, true)

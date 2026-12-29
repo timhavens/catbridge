@@ -273,6 +273,12 @@ func (b *bridge) dxlab(p *program, command, params string) (a string, set, refus
 			}
 		}
 		return change(cs...)
+	case "cmdreceiverwidth": // not one of Commander's, and not for the radio (width.go)
+		hz, err := b.tellWidth(p.Name, with["1"])
+		if err != nil {
+			return "", false, true, err
+		}
+		return field("CmdReceiverWidth", strconv.Itoa(hz))
 	case "cmdrx": // never sent to the radio
 		return "", true, false, nil
 	}

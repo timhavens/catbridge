@@ -43,6 +43,7 @@ type bridge struct {
 	mu       sync.Mutex
 	drive    driver // nil: an FTDX-5000 on the line itself
 	at       radioState
+	widths   widths
 	programs []*program
 	lookOnly map[string]bool // by name, so it holds when the program connects again
 	last     int
@@ -99,7 +100,8 @@ type radioState struct {
 	Stopped bool     `json:"stopped"`       // it won't try by itself
 	Hz      int      `json:"hz"`
 	Mode    string   `json:"mode"`
-	Width   int      `json:"width,omitempty"` // Hz: what programs by Hamlib are told of the filter
+	Width   int      `json:"width,omitempty"`      // Hz: what programs by Hamlib are told of the filter
+	From    string   `json:"width_from,omitempty"` // (bridge.width)
 	HzB     int      `json:"hz_b"`
 	ModeB   string   `json:"mode_b"`
 	Split   bool     `json:"split"`

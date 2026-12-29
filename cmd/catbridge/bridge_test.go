@@ -159,10 +159,10 @@ func TestRigctl(t *testing.T) {
 		lines int
 		want  string
 	}{
-		{`\get_powerstat`, 1, "1\n"}, {`\get_lock_mode`, 2, "0\nRPRT 0\n"}, {`\chk_vfo`, 1, "1\n"}, {"v", 1, "VFOA\n"}, {"f VFOA", 1, "50313000\n"}, {"m VFOA", 2, "PKTUSB\n4000\n"}, {"s VFOA", 2, "0\nVFOA\n"},
+		{`\get_powerstat`, 1, "1\n"}, {`\get_lock_mode`, 2, "0\nRPRT 0\n"}, {`\chk_vfo`, 1, "1\n"}, {"v", 1, "VFOA\n"}, {"f VFOA", 1, "50313000\n"}, {"m VFOA", 2, "PKTUSB\n2400\n"}, {"s VFOA", 2, "0\nVFOA\n"},
 		{"l VFOA STRENGTH", 1, "32\n"}, {"l STRENGTH", 1, "32\n"}, {"l SWR", 1, "0.000000\n"}, {"l RFPOWER_METER_WATTS", 1, "0.000000\n"}, {"t VFOA", 1, "0\n"},
-		{"F VFOA 14074000.000000", 1, rigDone}, {"f", 1, "14074000\n"}, {"M VFOA USB 0", 1, rigDone}, {"m", 2, "USB\n4000\n"},
-		{"S VFOA 1 VFOB", 1, rigDone}, {"I VFOA 14076000", 1, rigDone}, {"f VFOB", 1, "14076000\n"}, {"f VFOA", 1, "14074000\n"}, {"s", 2, "1\nVFOB\n"}, {"i", 1, "14076000\n"}, {"X PKTUSB 0", 1, rigDone}, {"x", 2, "PKTUSB\n4000\n"},
+		{"F VFOA 14074000.000000", 1, rigDone}, {"f", 1, "14074000\n"}, {"M VFOA USB 0", 1, rigDone}, {"m", 2, "USB\n2400\n"},
+		{"S VFOA 1 VFOB", 1, rigDone}, {"I VFOA 14076000", 1, rigDone}, {"f VFOB", 1, "14076000\n"}, {"f VFOA", 1, "14074000\n"}, {"s", 2, "1\nVFOB\n"}, {"i", 1, "14076000\n"}, {"X PKTUSB 0", 1, rigDone}, {"x", 2, "PKTUSB\n2400\n"},
 		{"T 1", 1, rigNone}, {"T VFOA 1", 1, rigNone}, {`\set_ptt VFOA 3`, 1, rigNone}, {"T 0", 1, rigDone}, {"F NaN", 1, rigInvalid}, {"F 1", 1, rigInvalid}, {"F", 1, rigInvalid}, {"M NOSUCH 0", 1, rigInvalid}, {"l NOSUCH", 1, rigInvalid}, {`\send_morse CQ`, 1, rigNone}, {`w TX1;`, 1, rigNone}, {`\send_cmd TX1;`, 1, rigNone},
 	} {
 		if got := c.rig(t, v.q, v.lines); got != v.want {
@@ -296,7 +296,7 @@ func TestPage(t *testing.T) {
 		code                             int
 		want                             string
 	}{
-		{"GET", "/", here, "", "", 200, "CAT Bridge"}, {"GET", "/state?after=0", here, "", "", 200, `"program":"catbridge","version":"`}, {"GET", "/state", here, "", "", 200, `"width":4000`}, {"GET", "/about", here, "", "", 200, `"home":"https://`},
+		{"GET", "/", here, "", "", 200, "CAT Bridge"}, {"GET", "/state?after=0", here, "", "", 200, `"program":"catbridge","version":"`}, {"GET", "/state", here, "", "", 200, `"width":2400,"width_from":"auto"`}, {"GET", "/about", here, "", "", 200, `"home":"https://`},
 		{"GET", "/state", "evil.example", "", "", 403, ""}, {"POST", "/send", here, "http://evil.example", `{"text":"FA;"}`, 403, ""},
 		{"POST", "/send", here, "", `{"text":"fa"}`, 200, "FA50313000;"}, {"POST", "/send", here, "", `{"text":"TX1;"}`, 400, "not on the list"}, {"POST", "/send", here, "", `{"text":"FA;TX1;"}`, 400, ""},
 	} {

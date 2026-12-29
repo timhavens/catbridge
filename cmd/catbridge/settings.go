@@ -34,6 +34,8 @@ type settings struct {
 	Baud   int      `json:"baud,omitempty"`
 	Look   []string `json:"look_only,omitempty"` // programs that may look only
 	Ports  ports    `json:"ports"`
+	Filter int      `json:"filter,omitempty"` // Hz: what programs are told of the receive filter; 0: automatic (width.go)
+	Own    bool     `json:"ignore_sdr,omitempty"` // not what an SDR tells of it
 	Hamlib string   `json:"hamlib,omitempty"` // where its rigctl is; "": it is looked for
 }
 
@@ -58,7 +60,7 @@ func loadSettings(file string) (settings, error) {
 		err = serial.Check(s.Port, s.Baud)
 	}
 	if err == nil {
-		err = errors.Join(knows(s.Radio), s.Ports.check())
+		err = errors.Join(knows(s.Radio), s.Ports.check(), checkWidth(s.Filter))
 	}
 	if err != nil { // as it can't be told what port was meant, none is opened
 		return settings{}, fmt.Errorf("the settings in %s can't be used: %w", file, err)
@@ -142,6 +144,13 @@ func (l *link) keepPorts(p ports) error {
 	l.kept.Ports = p
 	l.save()
 	return nil
+}
+
+func (l *link) keepWidth(hz int, own bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.kept.Filter, l.kept.Own = hz, own
+	l.save()
 }
 
 // save is with l.mu held.

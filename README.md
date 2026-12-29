@@ -75,7 +75,7 @@ To see it without a radio: `go run ./cmd/catbridge -sim`, or `-dummy` for Hamlib
 
 These are the usual ports. **Settings** in the window changes or turns off each one, and `catbridge.exe -h` lists the options for a single start. Only programs on the same PC can connect.
 
-Programs set to Hamlib NET rigctl are also told how wide the radio's filter is: 4000 Hz for a sideband, whatever the radio has set, and the window shows it. JTDX can keep its decoding to that width.
+Programs set to Hamlib NET rigctl are also told how wide the receive filter is, and the window shows it. JTDX can keep its decoding to that width. For USB, LSB and data it comes from the SDR that the programs hear, if that tells it, as DeepDX's slice does; else it is what you type in **Settings**, and else 2400 Hz. **Use the SDR's values** there switches the first one off. The radio's own filter isn't read.
 
 **About** has the version, and the window always shows the time and the commit it was built from, so that a screenshot tells both. For that it has to be built in its git folder.
 
