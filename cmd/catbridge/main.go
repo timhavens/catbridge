@@ -299,6 +299,9 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 	}
 	b.mu.Lock()
 	out.Radio = b.at
+	if out.Radio.OK && out.Radio.Mode != "" {
+		out.Radio.Width = width(out.Radio.Mode)
+	}
 	for _, p := range b.programs {
 		out.Programs = append(out.Programs, *p)
 	}

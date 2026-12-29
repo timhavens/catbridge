@@ -296,7 +296,7 @@ func TestPage(t *testing.T) {
 		code                             int
 		want                             string
 	}{
-		{"GET", "/", here, "", "", 200, "CAT Bridge"}, {"GET", "/state?after=0", here, "", "", 200, `"program":"catbridge","version":"`}, {"GET", "/about", here, "", "", 200, `"home":"https://`},
+		{"GET", "/", here, "", "", 200, "CAT Bridge"}, {"GET", "/state?after=0", here, "", "", 200, `"program":"catbridge","version":"`}, {"GET", "/state", here, "", "", 200, `"width":4000`}, {"GET", "/about", here, "", "", 200, `"home":"https://`},
 		{"GET", "/state", "evil.example", "", "", 403, ""}, {"POST", "/send", here, "http://evil.example", `{"text":"FA;"}`, 403, ""},
 		{"POST", "/send", here, "", `{"text":"fa"}`, 200, "FA50313000;"}, {"POST", "/send", here, "", `{"text":"TX1;"}`, 400, "not on the list"}, {"POST", "/send", here, "", `{"text":"FA;TX1;"}`, 400, ""},
 	} {

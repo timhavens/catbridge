@@ -99,6 +99,7 @@ type radioState struct {
 	Stopped bool     `json:"stopped"`       // it won't try by itself
 	Hz      int      `json:"hz"`
 	Mode    string   `json:"mode"`
+	Width   int      `json:"width,omitempty"` // Hz: what programs by Hamlib are told of the filter
 	HzB     int      `json:"hz_b"`
 	ModeB   string   `json:"mode_b"`
 	Split   bool     `json:"split"`
