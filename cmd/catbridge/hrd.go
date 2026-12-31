@@ -1,7 +1,7 @@
 package main
 
 import (
-	"fmt"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -13,13 +13,14 @@ import (
 // in over the network, but it takes its frequency from Ham Radio Deluxe, and tells it where it
 // was tuned. The names and commands were looked up in HDSDR 2.81a's program file.
 //
-// The frequency is that of a null CAT whose receiver said, with <iq:1>1, that the program there
-// gets I/Q: it is the middle of that, HDSDR's LO. The name has room for one, so it is the one
-// with the lowest number, and that one for as long as it is there.
+// The frequency is that of a null CAT whose receiver allows it, with <dde:1>1: the middle of the
+// I/Q that the program there gets, HDSDR's LO. The name has room for one, so it is the one
+// with the lowest number, and that one for as long as it is there. The window can switch it off.
 
 const (
 	hrdName  = "HRD_RADIO_000"
 	hrdTopic = "HRD_CAT"
+	hrdKind  = "Ham Radio Deluxe, DDE"
 )
 
 // hrdItems gives all that HDSDR asks. The mode stays empty: with I/Q it is HDSDR's own to choose.
@@ -40,7 +41,7 @@ func (b *bridge) hrdDo(p *program, text string) {
 	case "freq":
 		hz, err := strconv.Atoi(strings.TrimSpace(arg))
 		if set = true; err == nil && hz > 0 {
-			_, _, refused, err = b.dxlab(p, "CmdSetFreq", ddeField("xcvrfreq", fmt.Sprintf("%d.%03d", hz/1000, hz%1000)))
+			refused, err = b.setHz(p, hz)
 		} else {
 			refused, err = true, errMessage
 		}
@@ -55,16 +56,21 @@ func (b *bridge) hrdDo(p *program, text string) {
 	b.note(p, text, say, set, refused)
 }
 
-// forIQ is the null CAT that HDSDR has, nil: none.
-func (n *nullCATs) forIQ(last *bridge) *bridge {
+// forDDE is the null CAT that HDSDR has, nil: none.
+func (n *nullCATs) forDDE() *bridge {
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	last := n.dded
+	if n.dded = nil; n.noDDE {
+		return nil
+	}
 	var first *nullCAT
 	for _, c := range n.all {
-		if !c.iq || !c.line.fresh() {
+		if !c.dde || !c.line.fresh() {
 			continue
 		}
 		if c.b == last {
+			n.dded = last
 			return last
 		}
 		if first == nil || c.id < first.id {
@@ -74,19 +80,48 @@ func (n *nullCATs) forIQ(last *bridge) *bridge {
 	if first == nil {
 		return nil
 	}
+	n.dded = first.b
 	return first.b
+}
+
+func (n *nullCATs) useDDE(on bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.noDDE = !on
+}
+
+func (n *nullCATs) usesDDE() bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return !n.noDDE
+}
+
+// ddeOf is off, on, or taken by another one, and the programs that use it. n.mu is held.
+func (n *nullCATs) ddeOf(c *nullCAT) (how string, by []string) {
+	switch {
+	case !c.dde || n.noDDE || runtime.GOOS != "windows":
+		return "off", nil
+	case n.dded != nil && n.dded != c.b:
+		return "taken", nil
+	}
+	c.b.mu.Lock()
+	defer c.b.mu.Unlock()
+	for _, p := range c.b.programs {
+		if p.Kind == hrdKind && p.here > 0 {
+			by = append(by, p.Name)
+		}
+	}
+	return "on", by
 }
 
 // hrdLink is that link, under a name.
 func (n *nullCATs) hrdLink(service string) *dde {
-	var last *bridge
-	return &dde{service: service, topics: []string{hrdTopic}, kind: "Ham Radio Deluxe, DDE", again: "hrd_hertz",
+	return &dde{service: service, topics: []string{hrdTopic}, kind: hrdKind, again: "hrd_hertz",
 		now: func() (*bridge, map[string]string) {
-			b := n.forIQ(last)
+			b := n.forDDE()
 			if b == nil {
 				return nil, nil
 			}
-			last = b
 			s := b.state()
 			if !s.OK || s.Hz <= 0 {
 				return nil, nil

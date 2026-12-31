@@ -56,7 +56,7 @@ func (r *nullRig) tell(t *testing.T) {
 	if r.mute {
 		return
 	}
-	a, err := r.n.tell(map[string]string{"id": "3", "name": "RSPduo 3", "xcvrfreq": fmt.Sprintf("%d.%03d", r.hz/1000, r.hz%1000), "xcvrmode": "PKTUSB", "width": "4000", "done": fmt.Sprint(r.done), "iq": map[bool]string{true: "1"}[r.iq]})
+	a, err := r.n.tell(map[string]string{"id": "3", "name": "RSPduo 3", "xcvrfreq": fmt.Sprintf("%d.%03d", r.hz/1000, r.hz%1000), "xcvrmode": "PKTUSB", "width": "4000", "done": fmt.Sprint(r.done), "dde": map[bool]string{true: "1"}[r.iq]})
 	var c, h, wish, hz int
 	if _, e := fmt.Sscan(a, &c, &h, &wish, &hz); err != nil || e != nil || c != nullCommander+3 || h != nullHamlib+3 {
 		t.Error(a, err, e)
@@ -169,7 +169,7 @@ func TestNullCATMessage(t *testing.T) {
 		m := dxMessage("CmdNullCAT", fmt.Sprintf("<id:%d>%s<name:1>x<xcvrfreq:9>50313.000<xcvrmode:%d>%s<width:4>3000<done:1>0", len(id), id, len(mode), mode))
 		d.dx(t, m, "CmdSendTX", fmt.Sprintf("<CmdNullCAT:%d>%s<CmdTX:3>OFF", len(want), want))
 	}
-	ask("7", "PKTUSB", "26107 26307 0 0")
+	ask("7", "PKTUSB", "26107 26307 0 0 off")
 	ask("8", "PKTUSB", "! another program has port 26308")
 	ask("0", "PKTUSB", "! want a null CAT from 1 to 99")
 	ask("7", "SSTV", `! no mode "SSTV"`)

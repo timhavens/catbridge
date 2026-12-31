@@ -28,7 +28,8 @@ import (
 //
 // It never says that it transmits, and what would is refused as everywhere (line.Check).
 //
-// With <iq:1>1 it gives I/Q, with that frequency in the middle: HDSDR is told of it (hrd.go).
+// After those four the answer has what is with DDE: off, on or taken, and the programs that use it.
+// With <dde:1>1 the program there may be HDSDR, by DDE (hrd.go).
 //
 // With <through:n> a program there has a real transceiver for as long as that is said, on the
 // same ports: "own" for this CAT Bridge's, or the Yaesu way in of another one on this computer
@@ -195,11 +196,11 @@ func (l *nullLine) answer(c string) string {
 			return ""
 		}
 		l.wish, l.wishHz = l.wish+1, hz
-		seen := l.seen
+		seen, long := l.seen, l.nullWait
 		l.mu.Unlock()
 		select {
 		case <-seen:
-		case <-time.After(l.nullWait):
+		case <-time.After(long):
 		}
 		l.mu.Lock()
 		return "" // where it is now is asked for next
@@ -239,7 +240,8 @@ type nullCAT struct {
 	b    *bridge
 	in   []net.Listener
 	way  string // through where
-	iq   bool   // the program there gets I/Q (hrd.go)
+	dde  bool   // the program there may have it by DDE (hrd.go)
+	far  bool   // it came by the relay
 	say  string
 }
 
@@ -250,6 +252,9 @@ type nullCATs struct {
 	quit   chan struct{}
 	once   sync.Once
 	own    *bridge // this CAT Bridge's transceiver
+
+	noDDE bool    // switched off in the window
+	dded  *bridge // the one that has the DDE link
 }
 
 func newNullCATs(own *bridge) *nullCATs {
@@ -343,7 +348,12 @@ func (n *nullCATs) serve(c *nullCAT) error {
 }
 
 // tell is one CmdNullCAT.
-func (n *nullCATs) tell(with map[string]string) (string, error) {
+func (n *nullCATs) tell(with map[string]string) (string, error) { return n.told(with, false) }
+
+// tellFar is for one that the relay brought.
+func (n *nullCATs) tellFar(with map[string]string) (string, error) { return n.told(with, true) }
+
+func (n *nullCATs) told(with map[string]string, far bool) (string, error) {
 	id, err := strconv.Atoi(with["id"])
 	if err != nil || id < 1 || id > nullMost {
 		return "", fmt.Errorf("want a null CAT from 1 to %d", nullMost)
@@ -367,8 +377,13 @@ func (n *nullCATs) tell(with map[string]string) (string, error) {
 	done, _ := strconv.Atoi(with["done"])
 	c := n.get(id)
 	n.mu.Lock()
-	c.iq = with["iq"] == "1"
+	c.dde, c.far = with["dde"] == "1", far
 	n.mu.Unlock()
+	if far {
+		c.line.mu.Lock()
+		c.line.nullWait = relayWait
+		c.line.mu.Unlock()
+	}
 	if err := n.lead(c, with["through"]); err != nil {
 		return "", err
 	}
@@ -383,7 +398,10 @@ func (n *nullCATs) tell(with map[string]string) (string, error) {
 		default:
 		}
 	}
-	return fmt.Sprintf("%d %d %d %d", nullCommander+id, nullHamlib+id, wish, wishHz), nil
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	how, by := n.ddeOf(c)
+	return strings.TrimSpace(fmt.Sprintf("%d %d %d %d %s %s", nullCommander+id, nullHamlib+id, wish, wishHz, how, strings.Join(by, ", "))), nil
 }
 
 // nullState is one for the window.
@@ -398,6 +416,8 @@ type nullState struct {
 	Programs  []string `json:"programs"`
 	Say       string   `json:"say,omitempty"`
 	Through   string   `json:"through,omitempty"`
+	DDE       string   `json:"dde"` // off, on, or taken by another one
+	By        []string `json:"dde_programs,omitempty"`
 }
 
 func (n *nullCATs) state() []nullState {
@@ -406,6 +426,7 @@ func (n *nullCATs) state() []nullState {
 	defer n.mu.Unlock()
 	for _, c := range n.all {
 		s := nullState{ID: c.id, OK: c.line.fresh(), Commander: address(nullCommander + c.id), Hamlib: address(nullHamlib + c.id), Programs: []string{}, Say: c.say, Through: c.way}
+		s.DDE, s.By = n.ddeOf(c)
 		c.line.mu.Lock()
 		s.Name, s.Hz, s.Mode = c.line.name, c.line.hz, ftdx5000.Modes[c.line.mode]
 		c.line.mu.Unlock()

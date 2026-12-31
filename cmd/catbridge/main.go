@@ -74,6 +74,8 @@ type server struct {
 	link     *link         // nil: a simulated one
 	ports    ports         // in use now
 	ways     []way
+	relay    *relay
+	com      *comWays
 	rigctl   string // Hamlib's; "": it is looked for
 	rts, dtr bool
 	quit     func()
@@ -176,6 +178,45 @@ func (s *server) handler() http.Handler {
 		s.b.typeWidth(q.Hz, q.Own)
 		if s.link != nil {
 			s.link.keepWidth(q.Hz, q.Own)
+		}
+		return true, nil
+	})
+	post("/relay", func(r *http.Request) (any, error) {
+		var q relayAsk
+		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+			return nil, err
+		}
+		return s.relay.do(q)
+	})
+	post("/com", func(r *http.Request) (any, error) {
+		var q struct {
+			comSet
+			Drop bool `json:"drop"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+			return nil, err
+		}
+		if q.Port = strings.TrimSpace(q.Port); runtime.GOOS == "windows" {
+			q.Port = strings.ToUpper(q.Port)
+		}
+		if q.Drop {
+			return true, s.com.drop(q.Port)
+		}
+		if q.Baud == 0 {
+			q.Baud = comBaud
+		}
+		return true, s.com.add(q.comSet)
+	})
+	post("/dde", func(r *http.Request) (any, error) {
+		var q struct {
+			On bool `json:"on"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+			return nil, err
+		}
+		s.b.nulls.useDDE(q.On)
+		if s.link != nil {
+			s.link.keepDDE(q.On)
 		}
 		return true, nil
 	})
@@ -310,11 +351,21 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		Filter   int                `json:"filter"`
 		Own      bool               `json:"ignore_sdr"`
 		Nulls    []nullState        `json:"nulls"`
+		DDE      bool               `json:"hdsdr_dde"`
+		Relay    relayState         `json:"relay"`
+		COM      []comState         `json:"com"`
 		Sim      *ftdx5000.SimState `json:"sim,omitempty"`
 	}{Program: "catbridge", Version: version.short(), System: runtime.GOOS, Began: began, Ways: s.ways, Ports: s.ports, Programs: []program{}, Traffic: []traffic{}}
 	out.Nulls = []nullState{}
 	if b.nulls != nil {
-		out.Nulls = b.nulls.state()
+		out.Nulls, out.DDE = b.nulls.state(), b.nulls.usesDDE()
+	}
+	out.COM = []comState{}
+	if s.com != nil {
+		out.COM = s.com.state()
+	}
+	if s.relay != nil {
+		out.Relay = s.relay.state()
 	}
 	if s.link != nil {
 		out.Choice, out.Port, out.Baud = s.link.at()
@@ -449,6 +500,27 @@ func run() error {
 	defer b.close()
 	b.ways, b.nulls = p, newNullCATs(b)
 	defer b.nulls.close()
+	b.nulls.useDDE(!kept.NoDDE)
+	secret := ""
+	if s.link != nil {
+		secret = relayFile(*file)
+	}
+	if s.relay, err = newRelay(b.nulls, secret); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	}
+	s.relay.start()
+	defer s.relay.close()
+	s.com = newComWays(b, b.nulls)
+	defer s.com.close()
+	if s.link != nil {
+		s.com.taken = func() string { _, port, _ := s.link.at(); return port }
+		for _, c := range kept.COM {
+			if err := s.com.add(c); err != nil {
+				fmt.Fprintln(os.Stderr, "A COM port for programs:", err)
+			}
+		}
+		s.com.keep = s.link.keepCOM
+	}
 	for _, v := range []struct {
 		name  string
 		port  int

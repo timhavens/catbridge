@@ -37,6 +37,8 @@ type settings struct {
 	Filter int      `json:"filter,omitempty"` // Hz: what programs are told of the receive filter; 0: automatic (width.go)
 	Own    bool     `json:"ignore_sdr,omitempty"` // not what an SDR tells of it
 	Hamlib string   `json:"hamlib,omitempty"` // where its rigctl is; "": it is looked for
+	COM    []comSet `json:"com,omitempty"`          // COM ports for programs (comway.go)
+	NoDDE  bool     `json:"no_hdsdr_dde,omitempty"` // HDSDR's link is off (hrd.go)
 }
 
 func settingsFile() string {
@@ -150,6 +152,21 @@ func (l *link) keepWidth(hz int, own bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.kept.Filter, l.kept.Own = hz, own
+	l.save()
+}
+
+func (l *link) keepCOM(s []comSet) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.kept.COM = s
+	l.save()
+	return nil
+}
+
+func (l *link) keepDDE(on bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.kept.NoDDE = !on
 	l.save()
 }
 

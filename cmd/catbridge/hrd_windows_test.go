@@ -146,7 +146,7 @@ func TestHRDWhich(t *testing.T) {
 	defer n.close()
 	n.listen = startNullListen
 	tell := func(id, iq string) *bridge {
-		if _, err := n.tell(map[string]string{"id": id, "xcvrfreq": "14040", "xcvrmode": "CW", "iq": iq}); err != nil {
+		if _, err := n.tell(map[string]string{"id": id, "xcvrfreq": "14040", "xcvrmode": "CW", "dde": iq}); err != nil {
 			t.Fatal(err)
 		}
 		for _, c := range n.all {
@@ -158,15 +158,30 @@ func TestHRDWhich(t *testing.T) {
 	}
 	tell("1", "")
 	five := tell("5", "1")
-	if n.forIQ(nil) != five {
+	if n.forDDE() != five {
 		t.Error("not the one with I/Q")
 	}
 	two := tell("2", "1")
-	if n.forIQ(nil) != two || n.forIQ(five) != five {
-		t.Error("not the lowest, or not the same")
+	if n.forDDE() != five {
+		t.Error("not the same")
 	}
+	if n.dded = nil; n.forDDE() != two {
+		t.Error("not the lowest")
+	}
+	n.dded = five
+	n.mu.Lock()
+	if how, _ := n.ddeOf(n.all[2]); how != "taken" {
+		t.Error(how)
+	}
+	if how, _ := n.ddeOf(n.all[1]); how != "off" {
+		t.Error(how)
+	}
+	n.mu.Unlock()
 	tell("5", "")
-	if n.forIQ(five) != two {
+	if n.forDDE() != two {
 		t.Error("still the one without")
+	}
+	if n.noDDE = true; n.forDDE() != nil {
+		t.Error("there though it is off")
 	}
 }

@@ -308,3 +308,5 @@ func TestPage(t *testing.T) {
 		t.Error("keyed:", k)
 	}
 }
+
+func newTestClient(c net.Conn) client { return client{c, bufio.NewReader(c)} }
