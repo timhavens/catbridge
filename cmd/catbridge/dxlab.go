@@ -118,7 +118,9 @@ func (b *bridge) serveDXLab(conn io.ReadWriter, name string) {
 			if err != nil {
 				said = err.Error()
 			}
-			b.note(p, strings.TrimSpace(command+" "+params), said, set, refused)
+			if err != nil || !strings.EqualFold(command, nullCommand) { // that comes several times a second
+				b.note(p, strings.TrimSpace(command+" "+params), said, set, refused)
+			}
 			if err != nil && !set {
 				// Nothing is better than an old answer: whether it transmits is used to keep a
 				// receiver safe. The program sees at once that there is none, and tries again.
@@ -279,6 +281,15 @@ func (b *bridge) dxlab(p *program, command, params string) (a string, set, refus
 			return "", false, true, err
 		}
 		return field("CmdReceiverWidth", strconv.Itoa(hz))
+	case "cmdnullcat": // for no radio at all (nullcat.go)
+		if b.nulls == nil {
+			return "", false, true, ftdx5000.ErrRefused
+		}
+		a, err := b.nulls.tell(with)
+		if err != nil {
+			return field("CmdNullCAT", "! "+err.Error())
+		}
+		return field("CmdNullCAT", a)
 	case "cmdrx": // never sent to the radio
 		return "", true, false, nil
 	}

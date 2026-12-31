@@ -79,6 +79,8 @@ Programs set to Hamlib NET rigctl are also told how wide the receive filter is, 
 
 **About** has the version, and the window always shows the time and the commit it was built from, so that a screenshot tells both. For that it has to be built in its git folder.
 
+**Without a transceiver:** a receiver that supports it, such as DeepDX, can give each program that only listens a CAT of its own, with the receiver's frequency and no radio behind it. The window then lists the address to put into the program, under **Without a transceiver**.
+
 **Look only**, beside a program in the window, lets it read the radio without changing it.
 
 ## Trying a radio

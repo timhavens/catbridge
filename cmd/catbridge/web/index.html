@@ -33,6 +33,7 @@ input[type=number] { width:84px; } label { color:var(--dim); } button, select, i
 <p class="dim">A change here takes effect the next time CAT Bridge starts<span id="how">: right-click its icon by the clock, choose Quit, and start it again</span>.</p></form>
 <h2 class="next">The receive filter that programs are told</h2><p>JTDX can keep its decoding to this width, and with a number that is too small it misses the signals above it. This changes nothing on your radio, and is for USB, LSB and data only.</p><form id="told"><div class="set"><label for="toldsdr">SDR</label><div><label><input type="checkbox" id="toldsdr"> Use the SDR's values</label><p>If your programs hear an SDR that tells its filter, as DeepDX does for the slice with CAT, they get that one, and it follows when you change it.</p></div><label for="toldhz">Filter width in Hz</label><div><input type="number" id="toldhz" min="100" max="20000" placeholder="Automatic"><p>For when no SDR tells one. <b>Leave it empty</b> for automatic: the usual 2400 Hz.</p></div></div><div class="row"><button>Save</button><span id="toldsaid" role="status"></span></div></form></section>
 <section><h2>Programs</h2><table id="programs"><thead><tr><th>Program</th><th style="width:124px">Speaks</th><th style="width:66px">Since</th><th style="width:62px">Asked</th><th style="width:62px">Changed</th><th style="width:58px">Refused</th><th>Last</th><th style="width:86px"></th></tr></thead><tbody></tbody></table><div class="dim" id="none"></div></section>
+<section id="nullbox" hidden><h2 title="For programs that only listen. They have a receiver's frequency, and no transceiver">Without a transceiver</h2><table id="nulls"><thead><tr><th>Receiver</th><th>Frequency</th><th>Commander</th><th>Hamlib</th><th>Programs</th></tr></thead><tbody></tbody></table></section>
 <section id="simbox" hidden><h2>The simulated radio</h2><div class="row"><label>Signal <input type="range" id="simS" min="0" max="255"></label><button type="button" id="simDown">Dial −1 kHz</button><button type="button" id="simUp">Dial +1 kHz</button><button type="button" id="simTX">Transmit</button><button type="button" id="simOff">Switch off</button></div></section>
 <section id="talk"><div class="row"><h2 class="grow">Traffic</h2><button type="button" id="own" title="What CAT Bridge itself asks the radio, for the meters above">Its own</button><button type="button" id="hold">Hold</button><button type="button" id="clear">Clear</button><button type="button" id="hide" aria-expanded="true" aria-controls="log">Hide</button></div><div id="log"></div>
 <form class="row" id="ask" style="margin-top:8px"><input type="text" id="text" class="grow" autocomplete="off" spellcheck="false" placeholder="Ask the radio, such as FA; or SM0;" aria-label="Command for the radio"><button>Send</button><span id="got" class="dim" role="status"></span></form></section>
@@ -81,6 +82,10 @@ function programs(list) {
   for (const r of there.values()) r.remove();
   $("programs").hidden = !list.length;
 }
+function nulls(list) {
+  $("nullbox").hidden = !list.length;
+  $("nulls").tBodies[0].replaceChildren(...list.map(n => { const r = document.createElement("tr"); for (const v of [n.name, n.ok ? mhz(n.hz) + " " + n.mode : "silent", n.commander, n.hamlib, n.say || n.programs.join(", ") || "none"]) r.insertCell().textContent = v; return r; }));
+}
 let many = -1; // programs, as the window was last sized
 function show(s) {
   if (now && now.began !== s.began) { location.reload(); return; } // CAT Bridge was started afresh, and may be a newer one
@@ -99,7 +104,8 @@ function show(s) {
   $("none").classList.toggle("bad", s.ways.some(w => w.say)); $("none").classList.toggle("dim", !s.ways.some(w => w.say));
   if (!filled) { $("toldhz").value = s.filter || ""; $("toldsdr").checked = !s.ignore_sdr; fill(s.ports); server(); filled = true; } if (s.later && !$("saved").textContent) say("saved", "Takes effect at the next start");
   programs(s.programs); say("none", (s.programs.length ? "" : "None connected. ") + s.ways.map(w => `${w.name}: ${w.addr}${w.say ? ", " + w.say : ""}`).join(" · "));
-  if (fits && s.programs.length !== many) { many = s.programs.length; fit(); }
+  nulls(s.nulls || []); const lines = s.programs.length + (s.nulls || []).length;
+  if (fits && lines !== many) { many = lines; fit(); }
   if (s.sim) { if (document.activeElement !== $("simS")) $("simS").value = s.sim.S; $("simTX").setAttribute("aria-pressed", String(s.sim.On)); $("simOff").setAttribute("aria-pressed", String(s.sim.Silent)); }
   const log = $("log"), low = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
   for (const t of s.traffic) {

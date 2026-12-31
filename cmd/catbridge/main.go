@@ -309,8 +309,13 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		Later    bool               `json:"later"` // those aren't the ones in use now
 		Filter   int                `json:"filter"`
 		Own      bool               `json:"ignore_sdr"`
+		Nulls    []nullState        `json:"nulls"`
 		Sim      *ftdx5000.SimState `json:"sim,omitempty"`
 	}{Program: "catbridge", Version: version.short(), System: runtime.GOOS, Began: began, Ways: s.ways, Ports: s.ports, Programs: []program{}, Traffic: []traffic{}}
+	out.Nulls = []nullState{}
+	if b.nulls != nil {
+		out.Nulls = b.nulls.state()
+	}
 	if s.link != nil {
 		out.Choice, out.Port, out.Baud = s.link.at()
 		out.Ports = s.link.ports()
@@ -441,6 +446,8 @@ func run() error {
 	}
 	s.b = b
 	defer b.close()
+	b.nulls = newNullCATs()
+	defer b.nulls.close()
 	for _, v := range []struct {
 		name  string
 		port  int

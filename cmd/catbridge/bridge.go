@@ -44,6 +44,7 @@ type bridge struct {
 	drive    driver // nil: an FTDX-5000 on the line itself
 	at       radioState
 	widths   widths
+	nulls    *nullCATs // nil: this is one itself, or none are given
 	programs []*program
 	lookOnly map[string]bool // by name, so it holds when the program connects again
 	last     int

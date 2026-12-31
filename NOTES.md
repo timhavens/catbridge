@@ -32,6 +32,13 @@ State of 2026-12-28.
 
 **Yaesu CAT over TCP** (`raw.go`): an FTDX-5000's language, by the closed list. Any other radio looks like an FTDX-5000 there.
 
+**Null CAT** (`nullcat.go`, 2026-12-31), for programs that only listen, such as WSJT-X on MSK144: they have the frequency of the receiver that they hear, and no transceiver is taken up or tuned. It is a made-up radio at the end of a line of its own, so both ways in work as for a real one.
+- The receiver tells it on Commander's port, several times a second: `CmdNullCAT` with `id` (1 to 99), `name`, `xcvrfreq`, `xcvrmode` by Hamlib's names, `width` and `done`. The answer is the null CAT's Commander port (47100 and its number), its Hamlib port (47300 and its number), and the number and frequency of what a program last wished, 0 with none; or `!` and why not.
+- Where a program tunes is only a wish. The receiver goes there or not, and gives its number back in `done`. The program waits up to 0.6 s for that, and then has where the receiver really is. Its mode is the receiver's.
+- It never says that it transmits, and has no split, meters or antennas. Silent for 3 s, it answers nothing; for a minute, its ports close.
+- It isn't offered by DDE, which has room for one transceiver.
+- Tried by the automatic tests only.
+
 ## Tried on an FTDX-5000
 
 - About 13 to 15 answers a second at 9600 baud, with none missed in the last 1000 questions looked at.
