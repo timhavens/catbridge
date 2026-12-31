@@ -479,22 +479,31 @@ func run() error {
 		}
 	}
 	left := make(chan struct{})
-	ddeGone, ddeQuit := (<-chan struct{})(nil), make(chan struct{})
+	var ddeGone []<-chan struct{}
+	ddeQuit := make(chan struct{})
 	defer func() { // the programs are told that it goes
-		if ddeGone != nil {
+		end := time.After(2 * time.Second)
+		for _, gone := range ddeGone {
 			select {
-			case <-ddeGone:
-			case <-time.After(2 * time.Second):
+			case <-gone:
+			case <-end:
+				return
 			}
 		}
 	}()
 	defer close(ddeQuit)
 	if p.Commander != 0 && !*sim && !*dummy && *ddeOn { // a simulated radio's frequency has no place in a log
-		var err error
-		if ddeGone, err = serveDDE(&dde{b: b, service: ddeName, topics: []string{"DDEServer", "CIV_CommanderUI"}, programs: ddePrograms}, ddeQuit); err != nil {
+		gone, err := serveDDE(&dde{b: b, service: ddeName, topics: []string{"DDEServer", "CIV_CommanderUI"}, programs: ddePrograms}, ddeQuit)
+		if err != nil {
 			fmt.Fprintln(os.Stderr, "Commander's DDE link:", err)
 		}
+		ddeGone = append(ddeGone, gone)
 	}
+	gone, err := serveDDE(b.nulls.hrdLink(hrdName), ddeQuit) // there only while a receiver gives I/Q
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "HDSDR's DDE link:", err)
+	}
+	ddeGone = append(ddeGone, gone)
 	defer close(left)
 	if err := tray(b.short, func() { go openWindow(url, title) }, stopNow, left); err != nil {
 		fmt.Fprintln(os.Stderr, "The icon by the clock:", err)

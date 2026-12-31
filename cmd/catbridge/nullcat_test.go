@@ -20,6 +20,7 @@ type nullRig struct {
 	lock bool // it doesn't go where a program wishes
 	done int
 	mute bool
+	iq   bool
 }
 
 func startNull(t *testing.T) *nullRig {
@@ -55,7 +56,7 @@ func (r *nullRig) tell(t *testing.T) {
 	if r.mute {
 		return
 	}
-	a, err := r.n.tell(map[string]string{"id": "3", "name": "RSPduo 3", "xcvrfreq": fmt.Sprintf("%d.%03d", r.hz/1000, r.hz%1000), "xcvrmode": "PKTUSB", "width": "4000", "done": fmt.Sprint(r.done)})
+	a, err := r.n.tell(map[string]string{"id": "3", "name": "RSPduo 3", "xcvrfreq": fmt.Sprintf("%d.%03d", r.hz/1000, r.hz%1000), "xcvrmode": "PKTUSB", "width": "4000", "done": fmt.Sprint(r.done), "iq": map[bool]string{true: "1"}[r.iq]})
 	var c, h, wish, hz int
 	if _, e := fmt.Sscan(a, &c, &h, &wish, &hz); err != nil || e != nil || c != nullCommander+3 || h != nullHamlib+3 {
 		t.Error(a, err, e)
@@ -182,4 +183,8 @@ func TestNullCATMessage(t *testing.T) {
 	if a, _, refused, err := r.b.nulls.get(7).b.dxlab(&program{}, "CmdNullCAT", ""); a != "" || !refused || err == nil {
 		t.Error("a null CAT gave another")
 	}
+}
+
+func startNullListen(_ int, serve func(io.ReadWriter, string)) (net.Listener, error) {
+	return listen("127.0.0.1:0", serve)
 }

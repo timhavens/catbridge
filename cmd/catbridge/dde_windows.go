@@ -58,6 +58,12 @@ type dde struct {
 	topics   []string
 	programs []string // who is told that it is there
 
+	kind  string                                   // for the window
+	now   func() (*bridge, map[string]string)      // whose values these are, nil: there are none now
+	does  func(b *bridge, p *program, text string) // a command
+	again string                                   // the item that is given anew after a command, "": none
+	ddeAsked
+
 	inst  uint32
 	call  uintptr
 	names map[string]uintptr
@@ -73,6 +79,9 @@ func serveDDE(d *dde, quit <-chan struct{}) (<-chan struct{}, error) {
 	ready, gone := make(chan error, 1), make(chan struct{})
 	d.names, d.convs, d.work = map[string]uintptr{}, map[uintptr]*program{}, make(chan func(), 64)
 	d.fresh = map[string]bool{}
+	if d.now == nil {
+		d.own()
+	}
 	go func() {
 		defer close(gone)
 		runtime.LockOSThread() // all of DDE has to be on the thread that began it
@@ -89,7 +98,7 @@ func serveDDE(d *dde, quit <-chan struct{}) (<-chan struct{}, error) {
 			}
 		}()
 		defer close(d.work)
-		answered := time.Time{}
+		answered, told := time.Time{}, int64(0)
 		for {
 			var m message
 			for {
@@ -104,9 +113,19 @@ func serveDDE(d *dde, quit <-chan struct{}) (<-chan struct{}, error) {
 				return
 			default:
 			}
-			if s := d.b.state(); s.OK && s.Hz > 0 {
+			done := d.done.Load() // before the values are read
+			if b, items := d.now(); b != nil {
+				if b != d.b { // another one's from now on
+					d.hangUp()
+					d.b = b
+				}
 				answered = time.Now()
-				d.give(ddeItems(s))
+				if d.again == "" || done == d.asked.Load() {
+					if d.again != "" && done != told {
+						told, d.fresh[d.again] = done, true
+					}
+					d.give(items)
+				}
 			} else if d.up && time.Since(answered) > ddeSilent {
 				d.hangUp()
 			}
@@ -206,7 +225,7 @@ func (d *dde) called(kind, format, conv, one, two, data, _, _ uintptr) uintptr {
 			windowProcess.Call(info.partnerWindow, uintptr(unsafe.Pointer(&pid)))
 			name = processName(pid)
 		}
-		d.convs[conv] = d.b.joinShort(name, "Commander, DDE")
+		d.convs[conv] = d.b.joinShort(name, d.kind)
 	case ddeClosed:
 		d.left(conv)
 	case ddeAdvise:
@@ -235,9 +254,20 @@ func (d *dde) called(kind, format, conv, one, two, data, _, _ uintptr) uintptr {
 		}
 		c := make([]byte, n)
 		ddeGet.Call(data, uintptr(unsafe.Pointer(&c[0])), n, 0)
+		b, text, number := d.b, string(c), d.asked.Add(1)
+		freq := d.again != "" && strings.HasPrefix(strings.ToLower(text), "freq ")
+		if freq {
+			d.freq.Store(number)
+		}
 		select {
-		case d.work <- func() { d.b.ddeDo(p, string(c)) }:
+		case d.work <- func() {
+			if !freq || d.freq.Load() == number { // else it was tuned on by then
+				d.does(b, p, text)
+			}
+			d.done.Add(1)
+		}:
 		default:
+			d.done.Add(1)
 			return 0x4000 // busy
 		}
 		return 0x8000 // taken, even if it is refused: a program that is told no hangs up

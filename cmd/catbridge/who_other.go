@@ -29,6 +29,11 @@ type dde struct {
 	service  string
 	topics   []string
 	programs []string
+
+	kind  string
+	now   func() (*bridge, map[string]string)
+	does  func(b *bridge, p *program, text string)
+	again string
 }
 
 func serveDDE(*dde, <-chan struct{}) (<-chan struct{}, error) {

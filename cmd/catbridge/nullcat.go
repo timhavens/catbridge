@@ -28,6 +28,8 @@ import (
 //
 // It never says that it transmits, and what would is refused as everywhere (line.Check).
 //
+// With <iq:1>1 it gives I/Q, with that frequency in the middle: HDSDR is told of it (hrd.go).
+//
 // With <through:n> a program there has a real transceiver for as long as that is said, on the
 // same ports: "own" for this CAT Bridge's, or the Yaesu way in of another one on this computer
 // (through.go). So a program keeps its settings when a transceiver comes to it and goes again.
@@ -237,6 +239,7 @@ type nullCAT struct {
 	b    *bridge
 	in   []net.Listener
 	way  string // through where
+	iq   bool   // the program there gets I/Q (hrd.go)
 	say  string
 }
 
@@ -363,6 +366,9 @@ func (n *nullCATs) tell(with map[string]string) (string, error) {
 	}
 	done, _ := strconv.Atoi(with["done"])
 	c := n.get(id)
+	n.mu.Lock()
+	c.iq = with["iq"] == "1"
+	n.mu.Unlock()
 	if err := n.lead(c, with["through"]); err != nil {
 		return "", err
 	}
