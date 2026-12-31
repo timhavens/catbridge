@@ -37,7 +37,11 @@ State of 2026-12-28.
 - Where a program tunes is only a wish. The receiver goes there or not, and gives its number back in `done`. The program waits up to 0.6 s for that, and then has where the receiver really is. Its mode is the receiver's.
 - It never says that it transmits, and has no split, meters or antennas. Silent for 3 s, it answers nothing; for a minute, its ports close.
 - It isn't offered by DDE, which has room for one transceiver.
+- **A transceiver on the same ports** (`through.go`): with `through` in that message, programs there have a real transceiver for as long as it is said. `own` is this CAT Bridge's, `127.0.0.1:` and a port is the Yaesu way in of another CAT Bridge on this computer. So a program keeps its settings when a transceiver comes to it and goes again. The null CAT's closed list holds there too, which is the narrower one, and then the transceiver's.
+- `CmdBridge` gives this one's Commander, Hamlib and Yaesu ports. Commander itself has no such message.
 - Tried by the automatic tests only.
+
+**Several transceivers:** each has a CAT Bridge of its own, with settings and ports of its own, such as `catbridge -settings second.json -http 8198 -commander 52102 -hamlib 4632 -yaesu 14610 -dde=false`. The DDE link has room for one.
 
 ## Tried on an FTDX-5000
 

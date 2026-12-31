@@ -23,7 +23,7 @@ type nullRig struct {
 }
 
 func startNull(t *testing.T) *nullRig {
-	r := &nullRig{n: newNullCATs(), at: map[int]string{}, hz: 50260000}
+	r := &nullRig{n: newNullCATs(nil), at: map[int]string{}, hz: 50260000}
 	r.n.listen = func(port int, serve func(io.ReadWriter, string)) (net.Listener, error) {
 		l, err := listen("127.0.0.1:0", serve)
 		if err == nil {
@@ -154,7 +154,7 @@ func TestNullCATSilent(t *testing.T) {
 // Over Commander's port, as DeepDX does it, and not on a null CAT's own.
 func TestNullCATMessage(t *testing.T) {
 	r := start(t)
-	r.b.nulls = newNullCATs()
+	r.b.nulls = newNullCATs(r.b)
 	defer r.b.nulls.close()
 	r.b.nulls.listen = func(port int, serve func(io.ReadWriter, string)) (net.Listener, error) {
 		if port == nullHamlib+8 {

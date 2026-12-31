@@ -290,6 +290,11 @@ func (b *bridge) dxlab(p *program, command, params string) (a string, set, refus
 			return field("CmdNullCAT", "! "+err.Error())
 		}
 		return field("CmdNullCAT", a)
+	case "cmdbridge": // which ways in this one has, for DeepDX: it isn't Commander
+		if b.nulls == nil {
+			return "", false, true, ftdx5000.ErrRefused
+		}
+		return field("CmdBridge", fmt.Sprintf("%d %d %d", b.ways.Commander, b.ways.Hamlib, b.ways.Yaesu))
 	case "cmdrx": // never sent to the radio
 		return "", true, false, nil
 	}

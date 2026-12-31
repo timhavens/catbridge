@@ -27,6 +27,10 @@ import (
 // that it saw to it. The program waits for that, so it never has an old frequency for a new one.
 //
 // It never says that it transmits, and what would is refused as everywhere (line.Check).
+//
+// With <through:n> a program there has a real transceiver for as long as that is said, on the
+// same ports: "own" for this CAT Bridge's, or the Yaesu way in of another one on this computer
+// (through.go). So a program keeps its settings when a transceiver comes to it and goes again.
 const (
 	nullCommand   = "CmdNullCAT"
 	nullMost      = 99
@@ -52,6 +56,8 @@ type nullLine struct {
 	come     chan struct{}
 	closed   bool
 	nullWait time.Duration
+	through  through // nil: no transceiver
+	meters   map[string]float64
 }
 
 func newNullLine() *nullLine {
@@ -77,8 +83,19 @@ func (l *nullLine) Name() string {
 	defer l.mu.Unlock()
 	return l.name
 }
-func (l *nullLine) Lacks() []string      { return []string{"s", "power", "swr", "alc"} }
-func (l *nullLine) Value(string) float64 { return 0 }
+func (l *nullLine) Lacks() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.through != nil {
+		return nil
+	}
+	return []string{"s", "power", "swr", "alc"}
+}
+func (l *nullLine) Value(q string) float64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.meters[q]
+}
 
 // Check is the closed list: what a radio is asked here, and where it listens. TX; only asks.
 func (l *nullLine) Check(c string) (asks bool, err error) {
@@ -147,6 +164,13 @@ func (l *nullLine) Write(b []byte) (int, error) {
 
 // answer is what c gives. l.mu is held, and let go of while a wish waits.
 func (l *nullLine) answer(c string) string {
+	if t := l.through; t != nil && c != "ID" {
+		l.mu.Unlock()
+		a := t.pass(c + ";")
+		l.mu.Lock()
+		l.read(c, a)
+		return a
+	}
 	switch c {
 	case "ID":
 		return "ID" + ftdx5000.ID + ";"
@@ -212,6 +236,7 @@ type nullCAT struct {
 	line *nullLine
 	b    *bridge
 	in   []net.Listener
+	way  string // through where
 	say  string
 }
 
@@ -221,10 +246,11 @@ type nullCATs struct {
 	listen func(port int, serve func(io.ReadWriter, string)) (net.Listener, error)
 	quit   chan struct{}
 	once   sync.Once
+	own    *bridge // this CAT Bridge's transceiver
 }
 
-func newNullCATs() *nullCATs {
-	n := &nullCATs{all: map[int]*nullCAT{}, quit: make(chan struct{})}
+func newNullCATs(own *bridge) *nullCATs {
+	n := &nullCATs{all: map[int]*nullCAT{}, quit: make(chan struct{}), own: own}
 	n.listen = func(port int, serve func(io.ReadWriter, string)) (net.Listener, error) {
 		if err := free(address(port)); err != nil {
 			return nil, err
@@ -271,6 +297,7 @@ func (c *nullCAT) close() {
 		l.Close()
 	}
 	c.b.close()
+	c.line.use(nil)
 }
 
 func (n *nullCATs) get(id int) *nullCAT {
@@ -336,6 +363,9 @@ func (n *nullCATs) tell(with map[string]string) (string, error) {
 	}
 	done, _ := strconv.Atoi(with["done"])
 	c := n.get(id)
+	if err := n.lead(c, with["through"]); err != nil {
+		return "", err
+	}
 	wish, wishHz, back := c.line.tell(name, hz, mode, done)
 	c.b.typeWidth(width, true)
 	if err := n.serve(c); err != nil {
@@ -361,6 +391,7 @@ type nullState struct {
 	Hamlib    string   `json:"hamlib"`
 	Programs  []string `json:"programs"`
 	Say       string   `json:"say,omitempty"`
+	Through   string   `json:"through,omitempty"`
 }
 
 func (n *nullCATs) state() []nullState {
@@ -368,7 +399,7 @@ func (n *nullCATs) state() []nullState {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	for _, c := range n.all {
-		s := nullState{ID: c.id, OK: c.line.fresh(), Commander: address(nullCommander + c.id), Hamlib: address(nullHamlib + c.id), Programs: []string{}, Say: c.say}
+		s := nullState{ID: c.id, OK: c.line.fresh(), Commander: address(nullCommander + c.id), Hamlib: address(nullHamlib + c.id), Programs: []string{}, Say: c.say, Through: c.way}
 		c.line.mu.Lock()
 		s.Name, s.Hz, s.Mode = c.line.name, c.line.hz, ftdx5000.Modes[c.line.mode]
 		c.line.mu.Unlock()

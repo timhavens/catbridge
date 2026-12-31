@@ -366,6 +366,7 @@ func run() error {
 		{&p.Hamlib, "hamlib", "programs set to Hamlib NET rigctl"}, {&p.Yaesu, "yaesu", "programs that speak an FTDX-5000's CAT over TCP"}} {
 		at[flag.Int(v.name, -1, "the port at 127.0.0.1 for "+v.what+", for this time: 0 for none. Without it, the one in the settings")] = v.to
 	}
+	ddeOn := flag.Bool("dde", true, "Commander's DDE link, for DXKeeper and DXLab's other programs. Off in a second CAT Bridge, for a second transceiver, as that link has room for one")
 	window := flag.Bool("window", true, "open the window")
 	file := flag.String("settings", settingsFile(), "where what was chosen in the window is kept")
 	icon := flag.String("icon", "", "only write the program's icon to this file")
@@ -446,7 +447,7 @@ func run() error {
 	}
 	s.b = b
 	defer b.close()
-	b.nulls = newNullCATs()
+	b.ways, b.nulls = p, newNullCATs(b)
 	defer b.nulls.close()
 	for _, v := range []struct {
 		name  string
@@ -488,7 +489,7 @@ func run() error {
 		}
 	}()
 	defer close(ddeQuit)
-	if p.Commander != 0 && !*sim && !*dummy { // a simulated radio's frequency has no place in a log
+	if p.Commander != 0 && !*sim && !*dummy && *ddeOn { // a simulated radio's frequency has no place in a log
 		var err error
 		if ddeGone, err = serveDDE(&dde{b: b, service: ddeName, topics: []string{"DDEServer", "CIV_CommanderUI"}, programs: ddePrograms}, ddeQuit); err != nil {
 			fmt.Fprintln(os.Stderr, "Commander's DDE link:", err)
