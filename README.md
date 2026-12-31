@@ -81,7 +81,7 @@ Programs set to Hamlib NET rigctl are also told how wide the receive filter is, 
 
 **Without a transceiver:** a receiver that supports it, such as DeepDX, can give each program that only listens a CAT of its own, with the receiver's frequency and no radio behind it. The window then lists the address to put into the program, under **Without a transceiver**.
 
-**HDSDR** has no address to put in. If the receiver sends it I/Q and says so, as DeepDX does, HDSDR gets its LO frequency by DDE, on Windows: in HDSDR press F7, choose **DDE to HDSDR**, the format for Ham Radio Deluxe and the sync type **LO (keep Tune)**. Tuning the LO in HDSDR tunes the receiver. This has room for one HDSDR, and none while Ham Radio Deluxe itself runs.
+**HDSDR** has no address to put in. If the receiver sends it I/Q and says so, as DeepDX does, HDSDR gets its LO frequency by DDE, on Windows: in HDSDR press F7, choose **DDE to HDSDR**, the format **HRD** and the sync type **LO**. With **LO (keep Tune)** HDSDR follows the receiver, and doesn't tune it. Tuning the LO in HDSDR tunes the receiver. This has room for one HDSDR, and none while Ham Radio Deluxe itself runs.
 
 **Look only**, beside a program in the window, lets it read the radio without changing it.
 
