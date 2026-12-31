@@ -34,8 +34,8 @@ import (
 const (
 	nullCommand   = "CmdNullCAT"
 	nullMost      = 99
-	nullCommander = 47100 // and its number: below what Windows gives to outgoing connections
-	nullHamlib    = 47300
+	nullCommander = 26100 // and its number: below 32768, as WSL reserves thousands of ports above that on some computers
+	nullHamlib    = 26300
 	nullFresh     = 3 * time.Second // told no later than that: else it answers nothing
 	nullGone      = time.Minute
 	nullWait      = 600 * time.Millisecond // for the receiver to see to a wish

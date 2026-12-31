@@ -168,8 +168,8 @@ func TestNullCATMessage(t *testing.T) {
 		m := dxMessage("CmdNullCAT", fmt.Sprintf("<id:%d>%s<name:1>x<xcvrfreq:9>50313.000<xcvrmode:%d>%s<width:4>3000<done:1>0", len(id), id, len(mode), mode))
 		d.dx(t, m, "CmdSendTX", fmt.Sprintf("<CmdNullCAT:%d>%s<CmdTX:3>OFF", len(want), want))
 	}
-	ask("7", "PKTUSB", "47107 47307 0 0")
-	ask("8", "PKTUSB", "! another program has port 47308")
+	ask("7", "PKTUSB", "26107 26307 0 0")
+	ask("8", "PKTUSB", "! another program has port 26308")
 	ask("0", "PKTUSB", "! want a null CAT from 1 to 99")
 	ask("7", "SSTV", `! no mode "SSTV"`)
 	r.b.mu.Lock()
